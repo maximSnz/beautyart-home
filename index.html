@@ -1931,19 +1931,24 @@ function prStatsFull(btn){const c=btn.closest('.pr-modal-card'),on=!c.classList.
 const PR_RS={drop:'📉',gap:'🎯',drr:'📣',hyp:'🧪',restock:'▲'};   // глубокая аналитика (deep) не показывается и в прошлых днях (решение владельца 06.11.2026; в базе осталась)
 function prMxDraw(mgr){const M=PR_MX,box=document.getElementById('prMx');if(!M||!box)return;
   const mine=x=>mgr==='all'||x===mgr,dd=k=>k.slice(8,10)+'.'+k.slice(5,7),pos=new Map();
-  M.plan.forEach(x=>{if(!mine(x.mgr))return;let p=pos.get(x.pos_key);if(!p){p={k:x.pos_key,offer:x.offer_id,mgr:x.mgr,cells:new Map()};pos.set(x.pos_key,p);}p.cells.set(x.day,x);});
-  // все товары с планом продаж (и группы перчаток), даже если ни разу не были в плане дня (решение владельца 03.11.2026), и отметки вне плана
-  M.all.forEach(x=>{if(mine(x.mgr)&&!pos.has(x.k))pos.set(x.k,{k:x.k,offer:x.offer,mgr:x.mgr,cells:new Map()});});
   const PIDS=new Map(M.all.map(x=>[x.k,x.pids]));
-  M.done.forEach(x=>{const m=prMgrOf(x.offer_id||'');if(mine(m)&&!pos.has(x.pos_key))pos.set(x.pos_key,{k:x.pos_key,offer:x.offer_id,mgr:m,cells:new Map()});});
-  const DN=new Map();M.done.forEach(x=>DN.set(x.day+'|'+x.pos_key,x));const PD=new Set(M.plan.map(x=>x.day));
+  // ключ плана дня → текущая позиция: товар, вошедший в группу перчаток (или вышедший из неё), хранится в плане дня
+  // под прежним ключом — без пересчёта строка не находит маржу и двоится (02.12.2026)
+  const KEY_OF_PID=new Map();M.all.forEach(x=>x.pids.forEach(p=>KEY_OF_PID.set(String(p),x.k)));
+  const curKey=k=>PIDS.has(k)?k:(KEY_OF_PID.get(String(k))||k);
+  const pidsOf=k=>PIDS.get(k)||(/^\d+$/.test(k)?[Number(k)]:null);   // нет текущей позиции (архив, план снят) — маржа по самому товару
+  // все товары с планом продаж (и группы перчаток), даже если ни разу не были в плане дня (решение владельца 03.11.2026), и отметки вне плана
+  M.all.forEach(x=>{if(mine(x.mgr))pos.set(x.k,{k:x.k,offer:x.offer,mgr:x.mgr,cells:new Map()});});
+  M.plan.forEach(x=>{if(!mine(x.mgr))return;const k=curKey(x.pos_key);let p=pos.get(k);if(!p){p={k,offer:x.offer_id,mgr:x.mgr,cells:new Map()};pos.set(k,p);}p.cells.set(x.day,x);});
+  M.done.forEach(x=>{const k=curKey(x.pos_key),m=prMgrOf(x.offer_id||'');if(mine(m)&&!pos.has(k))pos.set(k,{k,offer:x.offer_id,mgr:m,cells:new Map()});});
+  const DN=new Map();M.done.forEach(x=>DN.set(x.day+'|'+curKey(x.pos_key),x));const PD=new Set(M.plan.map(x=>x.day));
   const list=[...pos.values()].sort((a,b)=>b.cells.size-a.cells.size||String(a.offer).localeCompare(String(b.offer)));
   if(!list.length){box.innerHTML='<div class="dev-cap">Нет позиций: план дня фиксируется с 03.11.2026.</div>';return;}
   const th=M.days.map(k=>`<th class="${isWeekendD(new Date(k+'T00:00'))?'we':''}">${dd(k)}</th>`).join('');
   // артикул — как на главном экране протокола (06.11.2026): подсказка — наименование, щелчок — окно динамики товара (если позиция в списке)
   const NM=new Map(M.all.map(x=>[x.k,x])),tipA=p=>{const x=NM.get(p.k);return (x&&x.name?(x.n?`${x.name} — группа: ${x.n} разм.`:x.name)+'\n':'')+(x?(PR_WB?'Щелчок — Рука на пульсе WB':'Щелчок — динамика за 30 дней'):p.offer);};
   const art=p=>`<td class="pr-mx-art" rowspan="${M.mar?3:1}">${NM.has(p.k)?`<span class="pr-art" onclick="event.stopPropagation();prItem('${escH(p.k)}')" title="${escH(tipA(p))}">${escH(p.offer)}</span>`:`<span title="${escH(p.offer)}">${escH(p.offer)}</span>`}</td>`;
-  const pv=p=>i=>prMxPV(M,PIDS.get(p.k),i);
+  const pv=p=>i=>prMxPV(M,pidsOf(p.k),i);
   const tr=p=>(M.mar?`<tr class="pr-mx-drow top">${art(p)}${prMxDelta(M,pv(p),'top')}${prMxSumH(prMxTot(M,pv(p)))}</tr>`:'')+`<tr class="pr-mx-main">${M.mar?'':art(p)}${M.days.map(k=>{const c=p.cells.get(k),dn=DN.get(k+'|'+p.k);
     if(!c)return dn?`<td class="pr-mx-out" onclick="prMxCell('${escH(p.k)}','${k}')" title="${PD.has(k)?'отмечено выполненным вне плана':'отмечено выполненным; план дня не зафиксирован (до 03.11.2026)'}">✓</td>`:'<td class="pr-mx-no">—</td>';
     const ic=String(c.reasons||'').split(',').filter(Boolean).map(r=>PR_RS[r]||'').join('');
@@ -1984,7 +1989,10 @@ function prMxDelta(M,get,pos){const n=M.days.length;let h='';
 function prMxTot(M,get){let s=0,n=0,est=false;for(let i=0;i+1<M.days.length;i++){const r=get(i);if(r.v!=null){s+=r.v;n++;est=est||r.est;}}return {s,n,est};}
 function prMxSumH(T,title){return T.n?`<td class="pr-mx-sum ${T.s>0?'pos':(T.s<0?'neg':'')}" rowspan="3" title="${title||`сумма ${T.n} разниц соседних дней`}${T.est?'; часть — оценка модели (≈)':''}">${T.s>0?'+':''}${fmt0(T.s)}</td>`:'<td class="pr-mx-sum" rowspan="3">—</td>';}
 // разбор ячейки: почему позиция была в плане дня — по каждой причине цифры на момент фиксации (info), и отметка «выполнено»
-function prMxCell(k,day){const M=PR_MX;if(!M)return;const c=M.plan.find(x=>x.pos_key===k&&x.day===day),dn=M.done.find(x=>x.pos_key===k&&x.day===day);
+function prMxCell(k,day){const M=PR_MX;if(!M)return;
+  // запись плана дня могла остаться под прежним ключом (товар объединён в группу перчаток) — ищем и по размерам позиции (02.12.2026)
+  const mem=((M.all||[]).find(x=>x.k===k)||{}).pids||[],has=x=>x.day===day&&(x.pos_key===k||mem.indexOf(Number(x.pos_key))>=0);
+  const c=M.plan.find(has),dn=M.done.find(has);
   const dd=x=>x?x.slice(8,10)+'.'+x.slice(5,7):'—',n0=v=>v==null?'—':fmt0(v),n1=v=>v==null?'—':(v==='inf'?'∞':fmt1(v)),I=(c&&c.info)||null;
   const HS={late:'срок гипотезы прошёл',none:'нет ни гипотезы, ни даты работы',moved:'дата работы перенесена без гипотезы'};
   const sec=(ic,t,body)=>`<div class="pr-mx-r"><div class="pr-mx-rt">${ic} ${t}</div><div>${body}</div></div>`;
