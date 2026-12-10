@@ -670,7 +670,7 @@ function setShop(k){
 }
 // юрлицо: ИП / ООО — своя база и своё разделение товаров по менеджерам (matrixOf как в plan.html юрлица); задаётся площадкой (SHOPS[SHOP].ent).
 const ENTITIES={
-  ip:{name:'ИП',url:'https://jvoofakrkhzoblhhuyvr.supabase.co',anon:'sb_publishable_IA4ReUU9xTL7hb_sbsHaFA_LPATJazE',m1:/^(CAP|GLV|SEAL|RNC)-/},
+  ip:{name:'ИП',url:'https://jvoofakrkhzoblhhuyvr.supabase.co',anon:'sb_publishable_IA4ReUU9xTL7hb_sbsHaFA_LPATJazE',m1:/^(?:CAP|GLV|SEAL|RNC(?!-COAT-YEL$))-/},   // RNC-COAT-YEL — Ольга (10.12.2026)
   ooo:{name:'ООО',url:'https://jaruwkpugxybwcsalhgr.supabase.co',anon:'sb_publishable_09rFaH3adGXnEO3-cybX9A_eK_mCnW0',m1:/^(CAP|INS|FW|MS|ML|SE)-/}
 };
 const ENT=SHOPS[SHOP].ent;

@@ -790,7 +790,7 @@ async function renderPlan(fast){
 
 // === рекомендуемый план по товарам ===
 // менеджеры — как matrixOf в plan.html юрлица: префиксы Ильи, остальные — Ольга
-const MANAGER_M1={ip:/^(CAP|GLV|SEAL|RNC)-/,ooo:/^(CAP|INS|FW|MS|ML|SE)-/,wb:/./};   // WB ведёт только Илья
+const MANAGER_M1={ip:/^(?:CAP|GLV|SEAL|RNC(?!-COAT-YEL$))-/,ooo:/^(CAP|INS|FW|MS|ML|SE)-/,wb:/./};   // WB ведёт только Илья; ИП: RNC-COAT-YEL — Ольга (10.12.2026)
 const matrixOf=(b,offer)=>MANAGER_M1[b].test(offer)?'m1':'m2';
 // перчатки — группа по производителю, цвету и фасовке, как gloveFamily в index.html / plan.html
 const GLV_COLORS=new Set(['BLK','BLU','PNK','GRY','YLW','PUR','CLR','WHT','GRN','RED','ORG','BRN','BEG']);
