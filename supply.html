@@ -434,10 +434,10 @@ function exportSup(i){
   const sup=SUP_LIST[i];if(sup==null)return;
   if(!window.XLSX){document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу';return;}
   const v=shown().filter(it=>it.sup===sup&&(buyOf(it)>0||agOf(it)!=null||debtOf(it))).sort((a,b)=>String(a.art).localeCompare(String(b.art)));
-  const pq=(it,k)=>{const x=it.parts[k];return x&&x.req?x.req*(x.box||0):null;};
-  const rows=v.map(it=>{const sh=r1(shipOf(it));return [it.art,it.name||'',it.unit,pq(it,'ip'),pq(it,'ooo'),pq(it,'wb'),r1(buyOf(it)),agOf(it)==null?null:r1(agOf(it)),r1(debtOf(it)),sh,Math.round(sh*it.unit)];});
-  const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','В коробе, шт','Ozon ИП, шт','Ozon ООО, шт','WB, шт','К закупке, кор.','Согласовано, кор.','Долг поставщика, кор.','Привезти, кор.','Привезти, шт'],...rows]);
-  ws['!cols']=[{wch:26},{wch:48},{wch:11},{wch:12},{wch:12},{wch:10},{wch:14},{wch:16},{wch:18},{wch:14},{wch:13}];
+  // Поставщику — только артикул, наименование и короба (решение владельца 15.12.2026): без разбивки по площадкам, закупки/согласовано/долга и штук
+  const rows=v.map(it=>[it.art,it.name||'',r1(shipOf(it))]);
+  const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Привезти, кор.'],...rows]);
+  ws['!cols']=[{wch:26},{wch:48},{wch:14}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Заявка');
   XLSX.writeFile(wb,`Сводная_заявка_${WEEK}_${String(sup).trim().replace(/[\\/:*?"<>|]+/g,'_')}.xlsx`);}
 
