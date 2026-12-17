@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beauty Art — Потребность месяца</title>
+<link href="https://fonts.googleapis.com/css2?family=Forum&display=swap" rel="stylesheet">
+<style>
+ body{font-family:'Forum',-apple-system,sans-serif;background:linear-gradient(135deg,#78A6C7,#E33D78,#7D3673);min-height:100vh;padding:16px;margin:0}
+ .wrap{max-width:1700px;margin:0 auto 40px;background:#fff;border-radius:16px;padding:30px;box-shadow:0 10px 30px rgba(28,13,46,.3);box-sizing:border-box}
+ h2{font-family:'Forum';color:#1C0D2E}
+ input,select{padding:6px 8px;border:2px solid rgba(84,66,115,.2);border-radius:8px;font-family:'Forum';font-size:.9em}
+ button{padding:6px 10px;border:none;border-radius:8px;background:linear-gradient(90deg,#78A6C7,#E33D78);color:#fff;font-family:'Forum';cursor:pointer}
+ table{width:100%;border-collapse:collapse;font-size:.88em}
+ th,td{padding:6px 8px;border-bottom:1px dashed #cbd5e1;text-align:left;vertical-align:middle}
+ th{color:#666}
+ .hide{display:none}
+ .meta{color:#94a3b8;font-size:.85em;margin:6px 0}
+ .err{color:#E33D78;font-size:.9em;margin:8px 0}
+ .btn2{background:#fff;color:#544273;border:2px solid rgba(84,66,115,.2)}
+ .btn2:hover{border-color:#E33D78;color:#E33D78}
+ .btn2.on{border-color:#E33D78;color:#E33D78}
+ .btn2:disabled{opacity:.4;cursor:default}.btn2:disabled:hover{transform:none;box-shadow:none;border-color:rgba(84,66,115,.2);color:#544273}
+
+ /* === ШАПКА (на градиенте) === */
+ .header{max-width:1700px;margin:0 auto 16px;padding:14px 26px;display:flex;align-items:center;gap:20px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:16px;box-shadow:0 8px 32px rgba(28,13,46,.2);box-sizing:border-box}
+ .logo-link{display:inline-block;flex:0 0 auto}
+ .logo{width:52px;height:auto;filter:drop-shadow(0 4px 8px rgba(0,0,0,.2));transition:transform .3s ease;display:block}
+ .logo-link:hover .logo{transform:scale(1.1)}
+ .company-name{font-family:'Forum',serif;font-size:1.8em;font-weight:400;color:#fff;text-shadow:0 2px 8px rgba(28,13,46,.4);letter-spacing:2px}
+ @media (max-width:640px){body{padding:8px}.wrap{padding:16px;margin:16px auto;border-radius:12px}h2{font-size:1.15em}table{font-size:.78em}th,td{padding:5px 6px}.meta{font-size:.78em}}
+
+ /* дата месяца и кнопки ◀ ▶ ⚙️ — одинаковые квадраты 36×36 */
+ .wbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
+ .wbar .wlbl{font-size:1.25em;color:#1C0D2E;min-width:170px;text-align:center}
+ .wbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;box-sizing:border-box;background:#fff;color:#544273;border:2px solid rgba(84,66,115,.2);border-radius:8px;font-size:1.05em;line-height:1;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s,color .2s}
+ .wbtn .gi{font-size:17px;line-height:1;font-style:normal}
+ .wbtn:hover{border-color:#E33D78;color:#E33D78;transform:translateY(-2px);box-shadow:0 6px 14px rgba(227,61,120,.2)}
+ .wbtn:active{transform:translateY(0);box-shadow:none}
+ .wbtn:disabled{opacity:.4;cursor:default}.wbtn:disabled:hover{transform:none;box-shadow:none;border-color:rgba(84,66,115,.2);color:#544273}
+
+ /* === стадии и меню стадии === */
+ .stepswrap{position:relative}
+ .steps{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+ .step{flex:1;min-width:150px;padding:8px 10px;border-radius:10px;background:#f8f9fb;border:2px solid rgba(84,66,115,.1);color:#94a3b8;font-size:.9em;position:relative;transition:transform .2s,box-shadow .2s,border-color .2s,background-color .2s,color .2s}
+ .step.on{border-color:#E33D78;color:#1C0D2E;background:linear-gradient(90deg,rgba(120,166,199,.15),rgba(227,61,120,.12))}
+ .step.done{color:#22c55e}
+ .step.go,.step.back{cursor:pointer}
+ .step.go:hover,.step.back:hover{transform:translateY(-2px);border-color:#E33D78;box-shadow:0 6px 14px rgba(227,61,120,.2)}
+ .step.go:active,.step.back:active{transform:translateY(0);box-shadow:none}
+ .step.busy{pointer-events:none;background:linear-gradient(90deg,#f8f9fb 0%,rgba(227,61,120,.18) 50%,#f8f9fb 100%);background-size:200% 100%;animation:stepBusy 1s linear infinite}
+ .step.pop{animation:stepPop .7s cubic-bezier(.2,.8,.2,1)}
+ .step.done.pop{animation:stepDone .6s ease-out}
+ @keyframes stepBusy{from{background-position:200% 0}to{background-position:0 0}}
+ @keyframes stepPop{0%{transform:scale(.94);box-shadow:0 0 0 0 rgba(227,61,120,.55)}55%{transform:scale(1.03);box-shadow:0 0 0 10px rgba(227,61,120,0)}100%{transform:none;box-shadow:none}}
+ @keyframes stepDone{0%{color:#94a3b8;transform:scale(.97)}60%{color:#22c55e;transform:scale(1.02)}100%{transform:none}}
+ .step .stw{display:block;font-size:.78em;color:#94a3b8;margin-top:3px}
+ .stepPop{position:absolute;z-index:40;top:100%;left:0;margin-top:6px;background:#fff;border:1px solid rgba(84,66,115,.15);border-radius:12px;box-shadow:0 12px 28px rgba(28,13,46,.18);padding:10px 12px;min-width:300px;display:none}
+ .stepPop.on{display:block}
+ .stepPop .spt{font-size:.85em;color:#94a3b8;margin:0 0 8px}
+ .stepPop .spr{display:flex;align-items:center;gap:8px;padding:4px 0}
+ .stepPop .spr b{flex:1;font-weight:normal;color:#1C0D2E}
+ .stepPop .done{color:#22c55e}
+ .stepPop .spa{margin-top:8px;border-top:1px solid rgba(84,66,115,.1);padding-top:8px;display:flex;justify-content:flex-end}
+ @media (prefers-reduced-motion:reduce){.step,.step.busy,.step.pop,.step.done.pop{animation:none;transition:none}}
+
+ /* карточки итогов */
+ .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 14px}
+ .card{background:#f8f9fb;border:2px solid rgba(84,66,115,.1);border-radius:12px;padding:10px 12px}
+ .card .l{color:#94a3b8;font-size:.82em}
+ .card .v{font-size:1.5em;color:#1C0D2E}
+ .card.hl{background:linear-gradient(135deg,#78A6C7,#E33D78);border-color:transparent}
+ .card.hl .l,.card.hl .v{color:#fff}
+ .card[data-ct]{cursor:default;transition:transform .2s,box-shadow .2s,border-color .2s}
+ .card[data-ct]:hover{transform:translateY(-2px);border-color:#E33D78;box-shadow:0 6px 14px rgba(227,61,120,.2)}
+
+ /* секция таблицы, фильтр части, поиск */
+ .sechead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 6px}
+ .sechead .sec{margin:0 6px 0 0}
+ .sec{margin:18px 0 6px;color:#544273;font-size:1.15em}
+ .sechead #q{flex:1;min-width:200px}
+ .fwrap{position:relative}
+ .fpop{position:absolute;top:44px;left:0;z-index:50;background:#fff;border-radius:12px;box-shadow:0 12px 32px rgba(28,13,46,.22);padding:12px 14px;min-width:240px;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .16s,transform .16s}
+ .fpop.on{opacity:1;transform:none;pointer-events:auto}
+ .fpop .fl{font-size:.82em;color:#94a3b8;margin:2px 0 6px}
+ .fseg{display:flex;gap:6px;flex-wrap:wrap}
+ .fpop .btn2{transition:transform .2s,border-color .2s,box-shadow .2s,color .2s}
+ .fpop .btn2:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(227,61,120,.2)}
+
+ /* таблица потребности */
+ .t1wrap{overflow:visible}
+ #t1{font-size:.8em;table-layout:fixed;width:100%}
+ #t1 th,#t1 th.n{white-space:normal;line-height:1.15;vertical-align:middle;text-align:center}
+ #t1 th.mhead{background:linear-gradient(90deg,rgba(120,166,199,.18),transparent);color:#544273;font-size:.95em;text-align:center}
+ #t1 th.sub{background:rgba(120,166,199,.1)}
+ #t1 th.whead{background:linear-gradient(90deg,rgba(120,166,199,.18),transparent);color:#544273;font-size:.95em;text-align:center}
+ #t1 th.wsub{background:rgba(120,166,199,.1)}
+ #t1 th.sep,#t1 td.sep{border-left:1px dashed rgba(84,66,115,.3)}
+ #t1 td{overflow-wrap:anywhere}
+ #t1 thead{position:sticky;top:0;z-index:6;background:#fff;box-shadow:0 2px 0 rgba(84,66,115,.12)}
+ #t1 td.n,th.n{text-align:center;white-space:nowrap}
+ #t1 .num{width:100%;max-width:64px;box-sizing:border-box;text-align:center}
+ #t1 input:not(.num){width:100%;box-sizing:border-box}
+ #t1 tr.mgroup td{background:linear-gradient(90deg,rgba(125,54,115,.18),transparent);color:#7D3673;padding-top:10px;border-bottom:2px solid rgba(125,54,115,.25);cursor:pointer;user-select:none}
+ #t1 tr.mgroup .tg{display:inline-block;width:18px;text-align:center;border:1px solid rgba(125,54,115,.4);border-radius:5px;margin-right:6px;font-size:.85em}
+ #t1 tr.prow{cursor:pointer}
+ #t1 tr.prow:hover td{background:rgba(120,166,199,.08)}
+ #t1 tr.sub td{background:#f8f9fb;font-size:.92em}
+ #t1 tr.sub td:first-child{padding-left:26px;color:#544273}
+ .pname{font-size:.85em;color:#94a3b8;line-height:1.2;margin-top:2px}
+ td.miss,span.miss{background:rgba(227,61,120,.35)}
+ .stp{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+ .stp button{width:20px;height:24px;padding:0;border-radius:6px;background:#fff;color:#544273;border:1px solid rgba(84,66,115,.3);font-size:14px;line-height:1;cursor:pointer;flex:none}
+ .stp button:hover{border-color:#E33D78;color:#E33D78}
+ #t1 .stp .num,.stp .num{width:46px;min-width:38px;max-width:52px}
+ input.num::-webkit-outer-spin-button,input.num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+ input.num{-moz-appearance:textfield;appearance:textfield}
+ .ok{color:#22c55e}.bad{color:#E33D78}.warn{color:#d97706}.mute{color:#94a3b8}
+ .note{font-size:.82em;color:#94a3b8;margin:4px 0}
+ .lock{font-size:.85em;color:#94a3b8;margin-left:6px}
+ .src{display:inline-block;padding:1px 6px;border-radius:6px;font-size:.85em;background:rgba(120,166,199,.16);color:#544273}
+ @media (max-width:900px){#t1{min-width:900px}}
+ @media (max-width:640px){.wbar .wlbl{min-width:0;font-size:1.05em}.step{min-width:120px}}
+
+ /* окно настроек */
+ .smodal{position:fixed;inset:0;z-index:1000;background:rgba(28,13,46,.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s}
+ .smodal.on{opacity:1;pointer-events:auto}
+ .spanel{background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(28,13,46,.35);width:min(1280px,100%);max-height:90vh;display:flex;flex-direction:column;transform:translateY(14px) scale(.98);transition:transform .22s}
+ .smodal.on .spanel{transform:none}
+ .shead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px 12px;border-bottom:1px solid rgba(84,66,115,.12)}
+ .stitle{font-size:1.35em;color:#1C0D2E}.ssub{font-size:.88em;color:#94a3b8;margin-top:3px}
+ .sx{background:none;border:0;font-size:1.3em;color:#94a3b8;cursor:pointer;padding:2px 6px;border-radius:8px}.sx:hover{color:#E33D78;background:#fdf2f7}
+ .sbody{padding:14px 22px 20px;overflow:auto}
+ .sfoot{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px 18px;border-top:1px solid rgba(84,66,115,.12)}
+ .ssec{margin:6px 0 18px}.ssec h4{margin:0 0 8px;font-weight:normal;font-size:1.08em;color:#544273}.ssec .hint{font-size:.85em;color:#94a3b8;margin:-4px 0 10px}
+ .bmode{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.bmode input{flex:1;min-width:200px}
+ table.bt{border-collapse:collapse;width:100%;font-size:.9em;table-layout:fixed}
+ table.bt tr:not(:first-child){height:44px}table.bt tr.pad td{border-bottom-color:transparent}
+ table.bt td:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ table.bt th{font-weight:normal;color:#544273;background:rgba(120,166,199,.1);padding:6px 8px;text-align:center;border-bottom:1px dashed #cbd5e1}
+ table.bt th:first-child,table.bt td:first-child{text-align:left}table.bt td{padding:4px 8px;border-bottom:1px dashed rgba(84,66,115,.12);text-align:center}
+ .bsl{display:inline-flex;align-items:center;gap:6px}.bsl input[type=range]{width:200px;accent-color:#E33D78}.bsl button{width:22px;height:24px;padding:0;border-radius:6px;background:#fff;color:#544273;border:1px solid rgba(84,66,115,.3);cursor:pointer}.bsl button:disabled,.bsl input:disabled{opacity:.4;cursor:default}.bsl b{font-weight:normal;min-width:44px;text-align:right;color:#1C0D2E}
+ table.lt2{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:1100px}
+ table.lt2 th{font-weight:normal;font-size:.82em;color:#544273;padding:6px 8px;text-align:center;vertical-align:middle;line-height:1.15;background:rgba(120,166,199,.1);border-bottom:1px dashed #cbd5e1}
+ table.lt2 td{padding:5px 6px;border-bottom:1px dashed rgba(84,66,115,.12);text-align:center}table.lt2 td:first-child{text-align:left}
+ table.lt2 tr:hover td{background:#faf7fc}table.lt2 th.grp{background:linear-gradient(90deg,rgba(120,166,199,.18),transparent);font-size:.95em}
+ table.lt2 .cov{display:inline-block;min-width:34px;padding:2px 8px;border-radius:999px;background:#ede9fe;color:#544273;text-align:center}
+ table.lt2 .stp .num{width:34px;min-width:30px;padding:3px 2px;text-align:center}table.lt2 .stp button{padding:2px 6px}
+ table.lt2 th .u{display:block;font-size:.85em;color:#94a3b8;margin-top:1px}
+ table.lt2 .vs{border-left:1px dashed rgba(84,66,115,.3)}
+ .pager{display:flex;align-items:center;gap:6px;margin-top:10px}.pager button{min-width:32px;height:32px;padding:0 8px;border-radius:8px;background:#fff;color:#544273;border:2px solid rgba(84,66,115,.18);cursor:pointer;transition:border-color .2s,background-color .2s}
+ .pager button:hover:not(:disabled){border-color:#E33D78;color:#E33D78}.pager button.on{background:#E33D78;border-color:#E33D78;color:#fff}.pager button:disabled{opacity:.35;cursor:default}.pager span{margin-left:8px;font-size:.85em;color:#94a3b8}
+ .chips{display:flex;flex-wrap:wrap;gap:8px}
+ .chip{border:1.5px solid rgba(227,61,120,.35);background:#fdf2f7;color:#9d174d;border-radius:999px;padding:4px 10px;font-size:.9em}
+ .chip button{background:none;border:0;color:#E33D78;cursor:pointer;margin-left:4px;padding:0 2px;font-size:.95em}
+ .ban{background:none;border:1.5px solid rgba(84,66,115,.2);border-radius:8px;cursor:pointer;padding:2px 7px;color:#94a3b8;font-size:.85em}.ban:hover{border-color:#E33D78;color:#E33D78}
+ .xsearch{position:relative;margin-bottom:10px}.xsearch input{width:100%;box-sizing:border-box}
+ .xres{position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border-radius:10px;box-shadow:0 10px 24px rgba(28,13,46,.18);overflow:hidden}
+ .xres .xi{padding:7px 12px;cursor:pointer;font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.xres .xi span{color:#94a3b8}.xres .xi:hover{background:#fdf2f7}.xres .xi.mute{cursor:default}
+ .sseg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+
+ /* вход */
+ .login-box{max-width:400px;margin:100px auto;background:#fff;border-radius:16px;padding:40px;box-shadow:0 10px 40px rgba(28,13,46,.3);border:2px solid rgba(84,66,115,.2);text-align:center;box-sizing:border-box}
+ .login-logo{width:80px;height:auto;margin-bottom:15px}
+ .login-title{font-family:'Forum',serif;font-size:1.8em;color:#1C0D2E;margin-bottom:10px}
+ .login-subtitle{color:#666;font-size:.95em;margin-bottom:25px;font-family:'Forum',serif}
+ .password-input{width:100%;padding:14px 16px;border:2px solid rgba(84,66,115,.2);border-radius:10px;font-size:1em;font-family:'Forum',serif;margin-bottom:15px;box-sizing:border-box}
+ .password-input:focus{outline:none;border-color:#E33D78}
+ .login-btn{width:100%;padding:14px;background:linear-gradient(135deg,#78A6C7,#E33D78);color:#fff;border:none;border-radius:10px;font-size:1.05em;font-family:'Forum',serif;cursor:pointer;transition:all .3s}
+ .login-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(227,61,120,.4)}
+ .error-message{display:none;color:#E33D78;font-size:.9em;margin-top:15px;font-family:'Forum',serif}
+</style>
+</head>
+<body>
+<div class="login-box" id="login">
+    <img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art Logo" class="login-logo">
+    <div class="login-title">Закрытый раздел</div>
+    <div class="login-subtitle">Введите почту и пароль для доступа</div>
+    <input type="email" id="email" class="password-input" placeholder="Почта" autocomplete="username" onkeypress="if(event.key==='Enter')go()">
+    <input type="password" id="pwd" class="password-input" placeholder="Пароль" autocomplete="current-password" onkeypress="if(event.key==='Enter')go()">
+    <button class="login-btn" onclick="go()">Войти</button>
+    <div class="error-message" id="errorMessage">Неверный пароль. Попробуйте ещё раз.</div>
+</div>
+<div class="hide" id="app">
+  <div class="header">
+    <a href="index.html" class="logo-link" title="На главную">
+      <img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art Logo" class="logo">
+    </a>
+    <div class="company-name">Beauty Art</div>
+  </div>
+  <div class="wrap">
+    <h2>📦 Потребность месяца · Ozon ИП + Ozon ООО + WB</h2>
+    <div class="meta" id="meta">загрузка…</div>
+    <div class="err" id="err"></div>
+
+    <div class="wbar">
+      <button class="wbtn" onclick="shiftMonth(-1)" title="Предыдущий месяц"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.5 1.5 3 6l5.5 4.5z" fill="currentColor"/></svg></button>
+      <div class="wlbl" id="mlbl"></div>
+      <button class="wbtn" onclick="shiftMonth(1)" title="Следующий месяц"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 1.5 9 6l-5.5 4.5z" fill="currentColor"/></svg></button>
+      <button class="wbtn" id="setBtn" onclick="openSet()" title="Настройки расчёта"><span class="gi">⚙️</span></button>
+      <span style="flex:1"></span>
+      <span id="actions"></span>
+    </div>
+    <div class="stepswrap"><div class="steps" id="steps"></div><div class="stepPop" id="stepPop"></div></div>
+
+    <div class="cards" id="cards"></div>
+
+    <div class="smodal" id="setModal" onclick="if(event.target===this)closeSet()">
+      <div class="spanel" role="dialog" aria-label="Настройки расчёта">
+        <div class="shead"><div><div class="stitle">⚙️ Настройки расчёта</div><div class="ssub" id="setSub"></div></div><button class="sx" onclick="closeSet()" title="Закрыть (Esc)">✕</button></div>
+        <div class="sbody" id="lt"></div>
+        <div class="sfoot"><button class="btn2" onclick="closeSet()">Отмена</button><button class="btn2" id="setSaveBtn" onclick="setSave()">Сохранить</button></div>
+      </div>
+    </div>
+
+    <div class="sechead">
+      <div class="sec" id="h1">Потребность</div>
+      <div class="fwrap">
+        <button class="wbtn" id="fBtn" onclick="toggleFlt(event)" title="Часть расчёта"><span class="gi">⚙️</span></button>
+        <div class="fpop" id="fPop" onclick="event.stopPropagation()">
+          <div class="fl">Часть расчёта</div>
+          <div class="fseg" id="fseg"></div>
+        </div>
+      </div>
+      <input id="q" placeholder="Поиск по артикулу / названию" oninput="render()">
+    </div>
+    <div class="t1wrap"><table id="t1"></table></div>
+
+    <div class="sec">По поставщикам</div>
+    <div class="note">Нажмите на поставщика, чтобы скачать Excel: артикул, наименование, штуки, короба. Количество — согласованное, а пока его нет — заказ.</div>
+    <div class="cards" id="sup"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="need_calc.js?v=20261217"></script>
+<script src="auth.js?v=20261021"></script>
+<script>
+// Потребность месяца — единая для всех лиц (Ozon ИП + Ozon ООО + WB). Вёрстка: 17.12.2026.
+// Страница читает три источника одним входом (как supply.html): Ozon ИП и WB — база ИП, Ozon ООО — база ООО.
+// Расчёт — need_calc.js (needLoad / needLoadWB / needSettings / needBuild). Общая таблица — склейка по артикулу (как supply.html).
+// Стадии: черновик → закупщик → согласована. Три части (Илья Ozon, Ольга Ozon, Илья WB) создаются/отправляются отдельно.
+// Хранение статуса, частей и настроек — таблица purchase_needs_month (база ИП); строки — purchase_needs (ИП/ООО) и wb_purchase_needs (ИП).
+const BASES={ip:{url:'https://jvoofakrkhzoblhhuyvr.supabase.co',anon:'sb_publishable_IA4ReUU9xTL7hb_sbsHaFA_LPATJazE'},
+             ooo:{url:'https://jaruwkpugxybwcsalhgr.supabase.co',anon:'sb_publishable_09rFaH3adGXnEO3-cybX9A_eK_mCnW0'}};
+const SUPABASE_URL=BASES.ip.url;
+const HD={apikey:BASES.ip.anon,Authorization:'Bearer '+BASES.ip.anon}, HD2={apikey:BASES.ooo.anon,Authorization:'Bearer '+BASES.ooo.anon};
+const SRC={ip:{k:'ip',base:'ip',name:'Ozon ИП',wb:false},ooo:{k:'ooo',base:'ooo',name:'Ozon ООО',wb:false},wb:{k:'wb',base:'ip',name:'WB',wb:true}};
+const SRCS=['ip','ooo','wb'];
+const MGR={m1:'Илья',m2:'Ольга'};
+const STAGES=[['draft','Расчёт и заказ менеджеров'],['at_buyer','Закупщик: согласование с поставщиками'],['closed','Согласована']];
+// части: менеджер × площадка (Ozon — ИП и ООО одного менеджера; WB — Илья)
+const PARTS=[{k:'m1|ozon',m:'m1',pl:'ozon',label:'Илья Ozon',srcs:['ip','ooo']},
+             {k:'m2|ozon',m:'m2',pl:'ozon',label:'Ольга Ozon',srcs:['ip','ooo']},
+             {k:'m1|wb',m:'m1',pl:'wb',label:'Илья WB',srcs:['wb']}];
+const M1_IP=/^(?:CAP|GLV(?!-LAT-ADM-YLW-)|SEAL|RNC(?!-COAT-YEL$))-/, M1_OOO=/^(CAP|INS|FW|MS|ML|SE)-/;
+const matrixIp=o=>M1_IP.test(o)?'m1':'m2', matrixOoo=o=>M1_OOO.test(o)?'m1':'m2';
+const MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const nf0=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
+const rub=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
+const pad=n=>String(n).padStart(2,'0');
+const localISO=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const ymOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+const addMonth=(ym,n)=>{const[y,m]=ym.split('-').map(Number);return ymOf(new Date(y,m-1+n,1));};
+const mLabel=ym=>{const[y,m]=ym.split('-').map(Number);return `${MONTHS[m-1]} ${y}`;};
+const ddmm=s=>`${s.slice(8,10)}.${s.slice(5,7)}`;
+const S=(a,f)=>a.reduce((x,r)=>x+(Number(f(r))||0),0);
+const toInt=v=>{const n=Math.round(Number(String(v).replace(',','.')));return Number.isFinite(n)&&n>=0?n:0;};
+const norm=s=>String(s||'').trim().toUpperCase().replace(/М/g,'M').replace(/Х/g,'X').replace(/С/g,'S');
+
+async function getAll(base,path){let out=[],off=0;const u=BASES[base].url,h=base==='ooo'?HD2:HD;
+  for(;;){const r=await fetch(u+'/rest/v1/'+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:h});
+    if(!r.ok)throw new Error((base==='ooo'?'ООО ':'ИП ')+path.split('?')[0]+' HTTP '+r.status);
+    const j=await r.json();out=out.concat(j);if(j.length<1000)break;off+=1000;}return out;}
+async function upsert(base,table,rows,conflict){const u=BASES[base].url,h=base==='ooo'?HD2:HD;
+  for(let i=0;i<rows.length;i+=500){const r=await fetch(`${u}/rest/v1/${table}?on_conflict=${conflict}`,{method:'POST',headers:{...h,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows.slice(i,i+500))});
+    if(!r.ok)throw new Error((base==='ooo'?'ООО ':'ИП ')+table+' HTTP '+r.status+': '+await r.text());}}
+async function patch(base,table,filter,body){const u=BASES[base].url,h=base==='ooo'?HD2:HD;
+  const r=await fetch(`${u}/rest/v1/${table}?${filter}`,{method:'PATCH',headers:{...h,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({...body,updated_at:new Date().toISOString()})});
+  if(!r.ok)throw new Error((base==='ooo'?'ООО ':'ИП ')+table+' HTTP '+r.status);}
+
+// ===== состояние =====
+let MONTH=addMonth(ymOf(new Date()),1);
+let C={}, SET={}, MODEL={ip:[],ooo:[],wb:[]}, COST={ip:{},ooo:{},wb:{}}, PLAN={}, HAS_PLAN=false;
+let ITEMS=[], OPEN_SUP=new Set(), OPEN_ITEM=new Set(), F='all', Q='', MEMPART={};
+let SET_PART='m1|ozon', SET_SRC='ip', BT_MODE='grp', BT_Q='', LT_PAGE=0, MEMBOOST={}, PENDING=null;
+
+async function go(){
+  if(!await BA_AUTH.login(SUPABASE_URL,HD))return;
+  if(!await BA_AUTH.login(BASES.ooo.url,HD2)){ document.getElementById('err').textContent='Нет входа в базу ООО — выйдите и войдите снова.'; }
+  document.getElementById('login').classList.add('hide');
+  document.getElementById('app').classList.remove('hide');
+  init();
+}
+async function init(){
+  document.getElementById('fseg').innerHTML=[['all','Все'],...PARTS.map(p=>[p.k,p.label])].map(([k,l])=>`<button class="btn2 ${F===k?'on':''}" data-f="${k}" onclick="setF('${k}')">${l}</button>`).join('');
+  try{ await checkPlan(); await loadBase(); await loadMonth(); }catch(e){ document.getElementById('err').textContent='Ошибка загрузки: '+e.message; }
+}
+async function checkPlan(){ try{ await getAll('ip','purchase_needs_month?select=month&limit=1'); HAS_PLAN=true; }catch(e){ HAS_PLAN=false; } }
+async function loadBase(){
+  COST={ip:{},ooo:{},wb:{}};
+  const [pi,po,pw]=await Promise.all([
+    getAll('ip','product_prices?select=product_id,cost,created_at&order=created_at.desc'),
+    getAll('ooo','product_prices?select=product_id,cost,created_at&order=created_at.desc'),
+    getAll('ip','wb_product_prices?select=chrt_id,cost,created_at&order=created_at.desc').catch(()=>[])]);
+  pi.forEach(c=>{ if(!(c.product_id in COST.ip)) COST.ip[c.product_id]=Number(c.cost); });
+  po.forEach(c=>{ if(!(c.product_id in COST.ooo)) COST.ooo[c.product_id]=Number(c.cost); });
+  pw.forEach(c=>{ if(!(c.chrt_id in COST.wb)) COST.wb[c.chrt_id]=Number(c.cost); });
+}
+async function loadMonth(){
+  document.getElementById('err').textContent='';
+  PLAN={};
+  if(HAS_PLAN){ try{ const r=await getAll('ip',`purchase_needs_month?select=*&month=eq.${MONTH}`); PLAN=r[0]||{}; }catch(e){ PLAN={}; } }
+  const [ci,co,cw]=await Promise.all([
+    needLoad(BASES.ip.url,HD,MONTH),
+    needLoad(BASES.ooo.url,HD2,MONTH),
+    needLoadWB(BASES.ip.url,HD,MONTH)]);
+  C={ip:ci,ooo:co,wb:cw}; SET={}; MODEL={ip:[],ooo:[],wb:[]};
+  const live=LIVE();
+  SET.ip=needSettings(ci.monthsDb,MONTH,ci.seedLt); SET.ip.turn=ci.monthsDb[MONTH]?.turnover_days;
+  SET.ooo=needSettings(co.monthsDb,MONTH,co.seedLt); SET.ooo.turn=co.monthsDb[MONTH]?.turnover_days;
+  SET.wb=needSettings(cw.monthsDb,MONTH,cw.seedLt); SET.wb.turn=cw.monthsDb[MONTH]?.turnover_days;
+  applySettings();   // настройки из purchase_needs_month (когда есть) — поверх справочников заявки
+  MODEL.ip=(needBuild({...ci,set:SET.ip,cost:COST.ip,live})||[]).map(p=>({...p,src:'ip',m:matrixIp(p.offer_id)}));
+  MODEL.ooo=(needBuild({...co,set:SET.ooo,cost:COST.ooo,live})||[]).map(p=>({...p,src:'ooo',m:matrixOoo(p.offer_id)}));
+  MODEL.wb=(needBuild({...cw,set:SET.wb,cost:COST.wb,live})||[]).map(p=>({...p,src:'wb',m:'m1'}));
+  combine(); renderSet(); render();
+}
+// настройки единой таблицы: сроки (единые) + запреты/исключения по лицу + повышение спроса по части
+function applySettings(){
+  const s=(HAS_PLAN&&PLAN.settings)||null;
+  if(s&&s.lead_times&&Object.keys(s.lead_times).length){ const LT=s.lead_times;
+    SRCS.forEach(src=>{ const lt={}; Object.keys(LT).forEach(c=>{ lt[c]={...LT[c],blocked:(s.blocked?.[src]||[]).includes(c)}; }); SET[src].lt=lt; }); }
+  if(s&&s.excluded) SRCS.forEach(src=>{ SET[src].excl=new Set(s.excluded[src]||[]); });
+  if(s&&s.boost) PARTS.forEach(p=>{ if(s.boost[p.k]) MEMBOOST[p.k]=s.boost[p.k]; });
+  const mergeBoost=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEach(p=>Object.assign(out,BOOST(p.k))); return out; };
+  SET.ip.boost=mergeBoost('ip'); SET.ooo.boost=mergeBoost('ooo'); SET.wb.boost=mergeBoost('wb');
+}
+const SRCST=src=>C[src]?.status||null;
+const ST=()=>{ if(HAS_PLAN&&PLAN.status)return PLAN.status;
+  const sts=SRCS.map(SRCST); if(sts.every(x=>x==='closed'))return 'closed'; if(sts.some(x=>x==='at_buyer'||x==='closed'))return 'at_buyer'; return null; };
+const LIVE=()=>{const s=ST();return !s||s==='draft';};
+const PART=()=>PARTS.find(p=>(p.k===F));
+const BOOST=k=>{ if(HAS_PLAN&&PLAN.settings&&PLAN.settings.boost&&PLAN.settings.boost[k])return PLAN.settings.boost[k]; return MEMBOOST[k]||{}; };
+const EXCL=src=>{ if(HAS_PLAN&&PLAN.settings&&PLAN.settings.excluded&&PLAN.settings.excluded[src])return new Set(PLAN.settings.excluded[src]); return SET[src]?SET[src].excl:new Set(); };
+
+// ===== склейка трёх лиц в одну строку по артикулу (как supply.html) =====
+function combine(){
+  const OZ={};
+  ['ip','ooo'].forEach(s=>MODEL[s].forEach(p=>{ if(!(p.box_qty>0)&&!(p.plan!=null))return; const key='o:'+norm(p.offer_id);
+    const o=OZ[key]=OZ[key]||{key,art:p.offer_id,name:p.name,sup:p.supplier||'—'}; if(o.sup==='—'&&p.supplier)o.sup=p.supplier; }));
+  MODEL.wb.forEach(p=>{ const a=norm(String(p.offer_id||'').split(' · ')[0]); const key=OZ['o:'+a]?('o:'+a):('w:'+p.product_id);
+    const o=OZ[key]=OZ[key]||{key,art:String(p.offer_id||'').split(' · ')[0],name:p.name,sup:p.supplier||'—'}; if(o.sup==='—'&&p.supplier)o.sup=p.supplier; });
+  const items={}; const U=(it,p,n)=>p.box_qty>0? n*p.box_qty/it.unit : n;
+  const put=(key,p)=>{ const it=items[key]=items[key]||{key,art:OZ[key]?.art||p.offer_id,name:OZ[key]?.name||p.name,sup:OZ[key]?.sup||p.supplier||'—',parts:[]};
+    it.parts.push(p); };
+  MODEL.ip.forEach(p=>{ if(p.nobox&&p.plan==null)return; put('o:'+norm(p.offer_id),p); });
+  MODEL.ooo.forEach(p=>{ if(p.nobox&&p.plan==null)return; put('o:'+norm(p.offer_id),p); });
+  MODEL.wb.forEach(p=>{ const a=norm(String(p.offer_id||'').split(' · ')[0]); put(OZ['o:'+a]?('o:'+a):('w:'+p.product_id),p); });
+  ITEMS=Object.values(items);
+  ITEMS.forEach(it=>{ const withBox=it.parts.find(x=>x.box_qty>0); it.unit=(it.parts[0]?.src!=='wb'&&withBox)?withBox.box_qty:(it.parts.find(x=>x.box_qty>0)?.box_qty||1);
+    const t=(f,sub)=>{ const v=S(it.parts,x=>sub(x)); return v; };
+    it.plan=t('plan',p=>p.planIso); it.tEnd=t('tEnd',p=>p.tEnd); it.start=t('start',p=>p.start);
+    it.calc=t('calc',p=>U(it,p,p.calc||0)); it.need=t('need',p=>U(it,p,p.need||0)); it.needQty=t('need',p=>(p.need||0)*(p.box_qty||0));
+    it.ag=it.parts.some(p=>p.ag!=null)?t('ag',p=>U(it,p,p.ag||0)):null;
+    it.qty=t('qty',p=>(p.ag!=null?p.ag:p.need||0)*(p.box_qty||0));
+    it.rub=t('rub',p=>{ const bc=p.cost==null?null:p.cost*p.box_qty; return bc==null?0:(p.ag!=null?p.ag:p.need||0)*bc; });
+    it.mgr=new Set(it.parts.map(p=>p.src==='wb'?'m1':p.m));
+  });
+  ITEMS.sort((a,b)=>(a.sup||'—').localeCompare(b.sup||'—','ru')||(b.calc||0)-(a.calc||0)||a.art.localeCompare(b.art));
+}
+
+// ===== отрисовка =====
+function setF(f){ F=f; document.querySelectorAll('#fseg .btn2').forEach(b=>b.classList.toggle('on',b.dataset.f===f)); render(); }
+function toggleFlt(e){ e.stopPropagation(); document.getElementById('fPop').classList.toggle('on'); }
+document.addEventListener('click',e=>{ if(!e.target.closest('.fwrap')) document.getElementById('fPop').classList.remove('on'); });
+function vis(){ const q=Q.trim().toLowerCase();
+  return ITEMS.filter(it=>{ const parts=F==='all'?it.parts:it.parts.filter(p=>keyOf(p)===F); if(!parts.length)return false;
+    if(!q)return true; return (it.art||'').toLowerCase().includes(q)||(it.name||'').toLowerCase().includes(q); }); }
+const keyOf=p=>(p.src==='wb'?'m1|wb':p.m+'|ozon');
+const isOpen=n=>OPEN_ITEM.has(n);
+
+function render(){
+  const st=ST(), stIdx=st?STAGES.findIndex(s=>s[0]===st):-1;
+  document.getElementById('mlbl').textContent=mLabel(MONTH);
+  document.getElementById('setBtn').disabled=!ST();   // ⚙️ неактивна, пока месяц не создан (настройки открывает «Создать заявку»)
+  document.getElementById('steps').innerHTML=STAGES.map((s,i)=>
+    `<div class="step ${i===stIdx?'on':i<stIdx?'done':''} ${(i===stIdx+1||i<stIdx)?'go':''}" data-i="${i}" onclick="stepMenu(${i},this)" title="Нажмите — действия этапа">${i<stIdx?'✓ ':''}${s[1]}</div>`).join('');
+  renderCards(); renderT1(); renderSup();
+  const dAt=SRCS.map(s=>C[s]?.demAt).filter(Boolean).sort().pop();
+  document.getElementById('meta').innerHTML=`ISO-месяц ${ddmm(needIso(MONTH).from)}–${ddmm(needIso(MONTH).to)}`+
+    ` • Ozon ИП: ${SRCST('ip')||'черновик'} · Ozon ООО: ${SRCST('ooo')||'черновик'} · WB: ${SRCST('wb')||'черновик'}`+
+    (HAS_PLAN?'':' • <span class="warn">статус единой потребности — нужен SQL purchase_needs_month</span>');
+}
+function made(k){ if(HAS_PLAN&&PLAN.parts&&PLAN.parts[k])return !!PLAN.parts[k].created; const st=ST(); if(st&&st!=='draft')return true; return !!(MEMPART[k]&&MEMPART[k].created); }
+function sent(k){ if(HAS_PLAN&&PLAN.parts&&PLAN.parts[k])return !!PLAN.parts[k].sent; const st=ST(); if(st&&st!=='draft')return true; return !!(MEMPART[k]&&MEMPART[k].sent); }
+const madeAny=()=>PARTS.some(p=>made(p.k));
+const sentAll=()=>PARTS.every(p=>sent(p.k));
+
+function renderCards(){
+  const v=vis(), parts=v.flatMap(it=>it.parts.filter(p=>F==='all'||keyOf(p)===F));
+  const need=S(parts,p=>p.need||0), needQty=S(parts,p=>(p.need||0)*(p.box_qty||0));
+  const needR=S(parts,p=>{const bc=p.cost==null?null:p.cost*p.box_qty;return bc==null?0:(p.need||0)*bc;});
+  const calc=S(parts,p=>p.calc||0);
+  const agP=parts.filter(p=>p.ag!=null), ag=S(agP,p=>p.ag||0), agR=S(agP,p=>{const bc=p.cost==null?null:p.cost*p.box_qty;return bc==null?0:(p.ag||0)*bc;}), needAg=S(agP,p=>p.need||0);
+  const eff=agP.length&&needAg?Math.round(ag/needAg*100)+'%':'—';
+  document.getElementById('cards').innerHTML=[
+    ['Расчёт, кор.',nf.format(calc)],
+    ['Заказ, кор. / шт',`${nf.format(need)} / ${nf0.format(needQty)}`],
+    ['Заказ, ₽',rub.format(needR)],
+    ['Согласовано, кор. / ₽',agP.length?`${nf.format(ag)} / ${rub.format(agR)}`:'—'],
+    ['Эффективность согласования',eff,'hl',agP.length?`согласовано ${nf.format(ag)} из ${nf.format(needAg)} кор. заказа`:'появится, когда закупщик внесёт согласованное']
+  ].map(([l,x,c,t])=>`<div class="card ${c||''}"${t?` data-ct title="${t}"`:''}><div class="l">${l}</div><div class="v">${x}</div></div>`).join('');
+}
+
+function srcTag(p){ const s=SRC[p.src]; return `<span class="src">${s.name}${p.src==='wb'?' · Илья':' · '+MGR[p.m]}</span>`; }
+function renderT1(){
+  const st=ST(), edN=!st||st==='draft', edA=st==='at_buyer';
+  const v=vis();
+  let h=`<colgroup><col style="width:20%"><col span="4" style="width:7%"><col span="3" style="width:7%"><col span="2" style="width:8%"><col style="width:8%"></colgroup>
+    <thead><tr><th rowspan="2" class="sub">Товар</th><th colspan="4" class="mhead sep">Расчёт потребности</th><th colspan="3" class="mhead sep">Потребность</th><th class="whead sep" colspan="2">Закупщик</th><th rowspan="2" class="sub sep n">Сумма, ₽</th></tr>
+    <tr><th class="sub sep n">План, шт</th><th class="sub n">Запас на конец, шт</th><th class="sub n">Запас на начало, шт</th><th class="sub n">В коробе, шт</th>
+      <th class="sub sep n">Расчёт, кор.</th><th class="sub n">Заказ, кор.</th><th class="sub n">Заказ, шт</th><th class="wsub sep n">Согласовано, кор.</th><th class="wsub">Комментарий</th></tr></thead><tbody>`;
+  if(!v.length) h+=`<tr><td colspan="11" class="mute">Нет товаров</td></tr>`;
+  const sups=[...new Set(v.map(it=>it.sup||'—'))].sort((a,b)=>a.localeCompare(b,'ru'));
+  sups.forEach(sup=>{
+    const list=v.filter(it=>(it.sup||'—')===sup), open=OPEN_SUP.has(sup)||!!Q.trim();
+    const gNeed=S(list,it=>it.need), gCalc=S(list,it=>it.calc), gRub=S(list,it=>it.rub);
+    h+=`<tr class="mgroup" onclick="toggleSup('${esc(sup).replace(/'/g,'&#39;')}')"><td colspan="11"><span class="tg">${open?'▾':'▸'}</span>${esc(sup)} — ${list.length} тов. · расчёт ${nf.format(gCalc)} кор. · заказ ${nf.format(gNeed)} кор. · ${rub.format(gRub)} ₽</td></tr>`;
+    if(!open)return;
+    list.forEach(it=>{
+      const op=isOpen(it.key), box=(it.parts.find(p=>p.box_qty>0)?.box_qty)||0;
+      const fmt=x=>x==null?'<span class="mute">—</span>':nf.format(x);
+      h+=`<tr class="prow" onclick="toggleItem('${esc(it.key).replace(/'/g,'&#39;')}')"><td><span class="tg" style="display:inline-block;width:16px">${op?'▾':'▸'}</span><b>${esc(it.art)}</b><div class="pname">${esc(it.name)}${[...it.mgr].length>1?' · Илья/Ольга':''}</div></td>
+        <td class="n sep">${fmt(it.plan)}</td><td class="n">${fmt(it.tEnd)}</td><td class="n">${fmt(it.start)}</td><td class="n">${box||''}</td>
+        <td class="n sep">${fmt(it.calc)}</td><td class="n"><b>${nf.format(it.need)}</b></td><td class="n mute">${nf0.format(it.needQty)}</td>
+        <td class="n sep">${it.ag==null?'<span class="mute">—</span>':'<b>'+nf.format(it.ag)+'</b>'}</td><td></td>
+        <td class="n sep">${it.rub?rub.format(it.rub):'<span class="mute">—</span>'}</td></tr>`;
+      if(!op)return;
+      it.parts.filter(p=>F==='all'||keyOf(p)===F).forEach(p=>{
+        const bc=p.cost==null?null:p.cost*p.box_qty, rubP=bc==null?0:(p.ag!=null?p.ag:p.need||0)*bc;
+        h+=`<tr class="sub"><td>${srcTag(p)} <span class="mute">${esc(p.offer_id)}</span></td>
+          <td class="n sep">${fmt(p.planIso)}</td><td class="n">${fmt(p.tEnd)}</td><td class="n">${fmt(p.start)}</td><td class="n">${p.box_qty>0?p.box_qty:''}</td>
+          <td class="n sep">${p.nobox?'<span class="bad">нет «в коробе»</span>':fmt(p.calc)}</td>
+          <td class="n">${edN&&!p.nobox?`<input class="num" type="number" min="0" step="1" value="${p.need}" onchange="setNeed('${p.src}',${p.product_id},this.value)" onclick="event.stopPropagation()">`:'<b>'+p.need+'</b>'}</td>
+          <td class="n mute">${nf0.format((p.need||0)*(p.box_qty||0))}</td>
+          <td class="n sep">${edA?`<input class="num" type="number" min="0" step="1" value="${p.ag??''}" placeholder="—" onchange="setAg('${p.src}',${p.product_id},this.value)">`:(p.ag??'—')}</td>
+          <td>${edA?`<input value="${esc(p.comment)}" onchange="setComment('${p.src}',${p.product_id},this.value)">`:esc(p.comment)}</td>
+          <td class="n sep">${bc==null?'<span class="warn">—</span>':rub.format(rubP)}</td></tr>`;
+      });
+    });
+  });
+  document.getElementById('t1').innerHTML=h+'</tbody>';
+}
+function toggleSup(s){ OPEN_SUP.has(s)?OPEN_SUP.delete(s):OPEN_SUP.add(s); renderT1(); }
+function toggleItem(k){ OPEN_ITEM.has(k)?OPEN_ITEM.delete(k):OPEN_ITEM.add(k); renderT1(); }
+
+let SUP_LIST=[];
+function renderSup(){
+  const by={};
+  ITEMS.forEach(it=>{ const s=it.sup||'—'; if(!(it.qty>0))return; const o=by[s]||(by[s]={k:0,u:0,r:0,ag:false}); o.k+=it.need; o.u+=it.needQty; o.r+=it.rub; if(it.ag!=null)o.ag=true; });
+  SUP_LIST=Object.entries(by).sort((a,b)=>b[1].r-a[1].r);
+  document.getElementById('sup').innerHTML=SUP_LIST.map(([s,o],i)=>`<div class="card" title="Скачать Excel" onclick="exportSup(${i})"><div class="l">${esc(s)} · ${o.ag?'согласовано':'заказ'} ⬇</div><div class="v">${rub.format(o.r)} ₽</div><div class="l">${nf.format(o.k)} кор. · ${nf0.format(o.u)} шт</div></div>`).join('')||'<div class="mute">Нет заказа</div>';
+}
+function exportSup(i){
+  const [sup]=SUP_LIST[i]||[]; if(!sup)return;
+  if(!window.XLSX){ document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
+  const rows=ITEMS.filter(it=>it.sup===sup&&it.need>0).sort((a,b)=>a.art.localeCompare(b.art)).map(it=>[it.art,it.name||'',it.needQty,it.need]);
+  const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]);
+  ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Заказ');
+  XLSX.writeFile(wb,`Потребность_${MONTH}_${String(sup).trim().replace(/[\\/:*?"<>|]+/g,'_')}.xlsx`);
+}
+
+// ===== меню стадии (16.12.2026, как в заявке) =====
+let STEP_I=-1;
+function stepMenu(i,el){ const p=document.getElementById('stepPop'); if(p.classList.contains('on')&&STEP_I===i){ stepPopClose(); return; }
+  STEP_I=i; if(el){ p.style.left=Math.max(0,el.offsetLeft)+'px'; p.style.top=(el.offsetTop+el.offsetHeight+6)+'px'; p.style.minWidth=Math.max(300,el.offsetWidth)+'px'; }
+  stepPopRender(); }
+function stepPopClose(){ document.getElementById('stepPop').classList.remove('on'); STEP_I=-1; }
+function stepPopRender(){
+  const pop=document.getElementById('stepPop'); if(STEP_I<0)return;
+  const i=STEP_I, st=ST(), cur=st?STAGES.findIndex(s=>s[0]===st):-1, fwd=i===cur+1, back=i<cur;
+  const act=back?'↩ Вернуть сюда':(i===2&&st==='at_buyer'?'Отметить согласованной':'');
+  const rowCreate=p=>`<div class="spr"><b>${p.label}</b>`+(made(p.k)?`<span class="done">✓ заявка создана</span>`:`<button class="btn2" onclick="createPart('${p.k}')">Создать заявку</button>`)+`</div>`;
+  const rowSend=p=>`<div class="spr"><b>${p.label}</b>`+(made(p.k)?(sent(p.k)?`<span class="done">✓ отправлено</span>`:`<button class="btn2" onclick="sendPart('${p.k}')">Отправить закупщику</button>`):`<span class="mute">заявка не создана</span>`)+`</div>`;
+  const rows=i===0?PARTS.map(rowCreate).join(''):(i===1?PARTS.map(rowSend).join(''):'');
+  pop.innerHTML=`<div class="spt">${esc(STAGES[i][1])}</div>`+rows+(act?`<div class="spa"><button class="btn2" onclick="stepGo(${i})">${esc(act)}</button></div>`:'');
+  pop.classList.add('on');
+}
+function stepGo(i){ const el=document.querySelector(`#steps [data-i="${i}"]`); stepPopClose();
+  if(i===2&&ST()==='at_buyer') closeMonth(); }
+async function closeMonth(){ const miss=ITEMS.filter(it=>it.need>0&&it.ag==null); if(miss.length){ document.getElementById('err').textContent=`Заполните «Согласовано» по всем товарам с заказом (не заполнено: ${miss.length})`; return; }
+  if(!confirm('Отметить потребность согласованной?'))return;
+  try{ for(const s of SRCS){ if(SRCST(s)&&SRCST(s)!=='closed') await patch(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',`month=eq.${MONTH}`,{status:'closed',agreed_at:new Date().toISOString()}); }
+    if(HAS_PLAN) await patch('ip','purchase_needs_month',`month=eq.${MONTH}`,{status:'closed',agreed_at:new Date().toISOString()});
+    await loadMonth(); }catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; } }
+
+// ===== действия менеджеров =====
+// «Создать заявку» в меню стадии: открывает настройки этой части; создание — по «Сохранить» (как в заявке)
+function createPart(k){ stepPopClose(); openSetFor(k); }
+async function sendPart(k){
+  const p=PARTS.find(x=>x.k===k); if(!p)return; if(!made(k)){ document.getElementById('err').textContent='Сначала создайте заявку'; return; }
+  stepPopClose();
+  try{ for(const s of p.srcs){ if(!SRCST(s)){ await upsert(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',[{month:MONTH,status:'draft'}],'month'); } }
+    if(HAS_PLAN){ const parts={...(PLAN.parts||{})}; parts[k]={...(parts[k]||{}),created:true,sent:true};
+      const all=PARTS.every(x=>parts[x.k]&&parts[x.k].sent);
+      await upsert('ip','purchase_needs_month',[{month:MONTH,status:all?'at_buyer':(PLAN.status||'draft'),parts,...(all?{submitted_at:new Date().toISOString()}:{})}],'month'); }
+    else { MEMPART[k]={...(MEMPART[k]||{}),created:true,sent:true};
+      if(PARTS.every(x=>MEMPART[x.k]&&MEMPART[x.k].sent)){ for(const s of SRCS){ if(SRCST(s)==='draft') await patch(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',`month=eq.${MONTH}`,{status:'at_buyer',submitted_at:new Date().toISOString()}); } } }
+    await loadMonth();
+  }catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+}
+
+// ===== правка «Заказа» / «Согласовано» по частям =====
+const rowOf=(src,pid)=>MODEL[src].find(p=>p.product_id===pid);
+function needRow(p){
+  const r={month:MONTH,product_id:p.product_id,need_boxes:p.need,box_qty:p.box_qty,plan_qty:p.plan,stock_qty:p.stock,requests_qty:p.reqQty,ads:p.ads??null,days_to_eom:p.dts,calc_boxes:p.calc,unit_cost:p.cost,updated_at:new Date().toISOString()};
+  Object.assign(r,{plan_iso:p.planIso,target_end:p.tEnd,target_start:p.tStart,start_qty:p.start,sell_to_start:p.sell,boost:p.boost||0});
+  return r;
+}
+async function setNeed(src,pid,v){
+  if(ST()&&ST()!=='draft')return; const p=rowOf(src,pid); if(!p)return;
+  const auto=p.calc==null?0:p.calc; const val=String(v).trim()===''?auto:toInt(v);
+  p.need=val; p.manual=val!==auto;
+  try{ if(src==='wb') await upsert('ip','wb_purchase_needs',[{month:MONTH,chrt_id:pid,need_boxes:val,box_qty:p.box_qty,calc_boxes:p.calc,updated_at:new Date().toISOString()}],'month,chrt_id');
+       else await upsert(SRC[src].base,'purchase_needs',[{...needRow(p),need_boxes:val,product_id:pid}],'month,product_id'); }
+  catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+  combine(); render();
+}
+async function setAg(src,pid,v){
+  if(ST()!=='at_buyer')return; const p=rowOf(src,pid); if(!p)return;
+  p.ag=String(v).trim()===''?null:toInt(v);
+  try{ if(src==='wb') await upsert('ip','wb_purchase_needs',[{month:MONTH,chrt_id:pid,agreed_boxes:p.ag,updated_at:new Date().toISOString()}],'month,chrt_id');
+       else await upsert(SRC[src].base,'purchase_needs',[{month:MONTH,product_id:pid,agreed_boxes:p.ag,updated_at:new Date().toISOString()}],'month,product_id'); }
+  catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+  combine(); render();
+}
+async function setComment(src,pid,v){
+  if(ST()!=='at_buyer')return; const p=rowOf(src,pid); if(!p)return; p.comment=v||'';
+  try{ if(src==='wb') await upsert('ip','wb_purchase_needs',[{month:MONTH,chrt_id:pid,comment:p.comment||null,updated_at:new Date().toISOString()}],'month,chrt_id');
+       else await upsert(SRC[src].base,'purchase_needs',[{month:MONTH,product_id:pid,comment:p.comment||null,updated_at:new Date().toISOString()}],'month,product_id'); }
+  catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+}
+
+// ===== настройки расчёта (окно): «Чей расчёт», повышение спроса, сроки (единые), запреты и исключения (по лицу) =====
+function openSet(){ document.getElementById('setModal').classList.add('on'); renderSet(); }
+function openSetFor(k){ SET_PART=k; PENDING=k; openSet(); }
+function closeSet(){ document.getElementById('setModal').classList.remove('on'); PENDING=null; }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSet(); });
+function setPart(k){ SET_PART=k; renderSet(); }
+function setSrc(k){ SET_SRC=k; renderSet(); }
+function setBT(m){ BT_MODE=m; renderSet(); }
+function setBTQ(v){ BT_Q=v; if(String(v).trim())BT_MODE='prod'; renderSet(); const i=document.getElementById('btq'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } }
+function pagerHtml(pg,pages,total,fn){ const nums=Array.from({length:pages},(_,i)=>i).filter(i=>pages<=9||i===0||i===pages-1||Math.abs(i-pg)<=2); let prev=-1;
+  return `<div class="pager"><button ${pg?'':'disabled'} onclick="${fn}(${pg-1})">‹</button>${nums.map(i=>{const gap=i-prev>1?'<span>…</span>':''; prev=i; return gap+`<button class="${i===pg?'on':''}" onclick="${fn}(${i})">${i+1}</button>`;}).join('')}<button ${pg<pages-1?'':'disabled'} onclick="${fn}(${pg+1})">›</button><span>${pg*5+1}–${Math.min(total,(pg+1)*5)} из ${total}</span></div>`; }
+function ltPage(i){ LT_PAGE=i; renderSet(); }
+const LT_PER=5;
+function renderSet(){
+  const m=document.getElementById('setModal'); if(!m.classList.contains('on'))return;
+  const st=ST(); document.getElementById('setSaveBtn').style.display=LIVE()?'':'none';
+  document.getElementById('setSub').innerHTML=(st&&st!=='draft')?'🔒 только просмотр — потребность отправлена':(HAS_PLAN?'':'⚠️ нужен SQL purchase_needs_month — настройки сохраним после');
+  let h='';
+  // Чей расчёт
+  h+=`<div class="ssec"><h4>Чей расчёт</h4><div class="bmode">${PARTS.map(p=>`<button class="btn2 ${SET_PART===p.k?'on':''}" onclick="setPart('${p.k}')">${p.label}</button>`).join('')}<span class="mute" style="font-size:.85em">— настройки влияют только на товары этого менеджера и площадки</span></div></div>`;
+  // Повышение спроса (по части)
+  h+=boostHtml();
+  // Лицо для сроков-запретов-исключений
+  h+=`<div class="ssec"><div class="sseg">${SRCS.map(s=>`<button class="btn2 ${SET_SRC===s?'on':''}" onclick="setSrc('${s}')">${SRC[s].name}</button>`).join('')}</div>`;
+  // Сроки — единые (редактируем по лицу, но набор общий)
+  h+=`<h4>Сроки реализации — единые для всех лиц</h4><div class="hint">Этапы поставки задаются один раз; ниже галочка 🚫 — запрет заказа в кластер <b>только для «${SRC[SET_SRC].name}»</b>.</div><div style="overflow-x:auto">${ltHtml()}</div>`;
+  // Запрещённые кластеры лица
+  const banned=ltClusters().filter(c=>blocked(SET_SRC,c));
+  h+=`<h4>🚫 Заказ запрещён — ${SRC[SET_SRC].name}</h4><div class="chips">${banned.length?banned.map(c=>`<span class="chip">${esc(c)}<button title="Разрешить" onclick="setBlocked('${esc(c).replace(/'/g,'&#39;')}',false)">✕</button></span>`).join(''):'<span class="mute">нет</span>'}</div></div>`;
+  // Исключённые товары (по лицу)
+  h+=`<div class="ssec"><h4>🚫 Товары не заказываем — ${SRC[SET_SRC].name}</h4>`+exclHtml()+`</div>`;
+  document.getElementById('lt').innerHTML=h;
+}
+function boostHtml(){
+  const live=LIVE(), bo=BOOST(SET_PART);
+  const prod=MODEL[PARTS.find(p=>p.k===SET_PART).srcs[0]].concat(PARTS.find(p=>p.k===SET_PART).srcs[1]?MODEL[PARTS.find(p=>p.k===SET_PART).srcs[1]]:[]);
+  const byG={}; prod.forEach(p=>{ const g=p.grp||'Без категории'; (byG[g]=byG[g]||[]).push(p); });
+  let items;
+  if(BT_MODE==='grp') items=Object.keys(byG).sort((a,b)=>S(byG[b],p=>p.calc||0)-S(byG[a],p=>p.calc||0)||a.localeCompare(b,'ru')).map(g=>({key:g,name:esc(g),title:'',v:Number(bo[g])||0,box:S(byG[g],p=>p.calc||0)}));
+  else{ const q=BT_Q.trim().toLowerCase();
+    items=prod.filter(p=>!q||(p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q)).sort((a,b)=>(b.calc||0)-(a.calc||0)||a.offer_id.localeCompare(b.offer_id))
+      .map(p=>{ const own=bo['p:'+p.product_id]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&bo[p.grp]?` <span class="mute">· группа +${bo[p.grp]}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0}; }); }
+  let h=`<div class="ssec"><h4>Повышение спроса — ${PARTS.find(p=>p.k===SET_PART).label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div><table class="bt"><colgroup><col style="width:40%"><col style="width:45%"><col style="width:15%"></colgroup><tr><th>${BT_MODE==='grp'?'Группа товаров':'Товар'}</th><th>Повышение спроса</th><th>Коробов</th></tr>`;
+  if(!items.length)h+=`<tr><td colspan="3" class="mute">Ничего не найдено</td></tr>`;
+  h+=items.slice(0,40).map(it=>{ const k=esc(it.key).replace(/'/g,'&#39;');
+    return `<tr><td title="${it.title}">${it.name}</td><td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="0" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent='+'+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>+${it.v}%</b></span></td><td>${nf.format(it.box)}</td></tr>`; }).join('');
+  h+=`</table>${items.length>40?`<div class="note">показаны первые 40 из ${items.length} — уточните поиском</div>`:''}</div>`;
+  return h;
+}
+const ltClusters=()=>{ const used=new Set(); SRCS.forEach(s=>Object.keys(C[s]?.dem||{}).forEach(pid=>Object.keys(C[s].dem[pid]).forEach(c=>used.add(c))));
+  Object.keys(SET[SET_SRC]?.lt||{}).forEach(c=>used.add(c)); return [...used].sort((a,b)=>a.localeCompare(b,'ru')); };
+const blocked=(s,c)=>SRC[s].wb?false:(SET[s]?.lt?.[c]?.blocked||(HAS_PLAN&&PLAN.settings?.blocked?.[s]?.includes(c)));
+function ltHtml(){
+  const live=LIVE(), LT_F=NEED_LT_F, LT_H=['Форс-мажор','Согласование','Поставщик → ФФ','Сборка на ФФ','ФФ → Ozon','Приёмка'];
+  const clusters=ltClusters();
+  let h=`<table class="lt2"><colgroup><col style="width:20%">${LT_F.map(()=>'<col style="width:9%">').join('')}<col style="width:9%"><col style="width:10%"><col style="width:6%"></colgroup>
+    <thead><tr><th rowspan="2">Кластер</th><th class="grp vs" colspan="6">Этапы поставки</th><th class="grp vs" colspan="2">Расчёт</th><th class="vs" rowspan="2">🚫</th></tr>
+    <tr>${LT_H.map((x,i)=>`<th${i?'':' class="vs"'}>${x}<span class="u">дн</span></th>`).join('')}<th class="vs">Покрытие<span class="u">дн</span></th><th>Запас<span class="u">дн</span></th></tr></thead><tbody>`;
+  if(!clusters.length) h+=`<tr><td colspan="10" class="mute">Нет данных о кластерах</td></tr>`;
+  clusters.forEach(c=>{ const r=SET[SET_SRC]?.lt?.[c]||SET.ip?.lt?.[c]; const ce=esc(c).replace(/'/g,'&#39;');
+    const inp=f=>live?`<input class="num" type="number" min="0" step="1" value="${r?.[f]??0}" onchange="setLT('${ce}','${f}',this.value)">`:(r?.[f]??0);
+    h+=`<tr><td>${esc(c)}</td>${LT_F.map((f,i)=>`<td${i?'':' class="vs"'}>${r?inp(f):'<span class="mute">—</span>'}</td>`).join('')}<td class="vs"><span class="cov">${r?needCov(r):'—'}</span></td><td>${r?inp('target_days'):'—'}</td><td class="vs">${live?`<button class="ban" title="Запретить заказ в кластер для «${SRC[SET_SRC].name}»" onclick="setBlocked('${ce}',true)">🚫</button>`:''}</td></tr>`; });
+  return h+'</tbody></table>';
+}
+function exclHtml(){
+  const live=LIVE(); const ex=EXCL(SET_SRC);
+  const xs=MODEL[SET_SRC].filter(p=>ex.has(p.product_id)).sort((a,b)=>a.offer_id.localeCompare(b.offer_id));
+  return (live?`<div class="xsearch"><input id="xq" placeholder="Найти товар: артикул или название" autocomplete="off" oninput="xSearch(this.value)"><div class="xres" id="xres"></div></div>`:'')+
+    (xs.length?`<div class="chips">${xs.map(p=>`<span class="chip" title="${esc(p.name)}">${esc(p.offer_id)}${live?`<button title="Вернуть в расчёт" onclick="setExcl('${SET_SRC}',${p.product_id},false)">✕</button>`:''}</span>`).join('')}</div>`:(live?'':'<div class="mute">нет</div>'));
+}
+function xSearch(q){ const el=document.getElementById('xres'); q=String(q||'').trim().toLowerCase(); if(q.length<2){ el.innerHTML=''; return; }
+  const ex=EXCL(SET_SRC);
+  const hits=MODEL[SET_SRC].filter(p=>!ex.has(p.product_id)&&((p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))).slice(0,8);
+  el.innerHTML=hits.length?hits.map(p=>`<div class="xi" onclick="setExcl('${SET_SRC}',${p.product_id},true)"><b>${esc(p.offer_id)}</b> <span>${esc(p.name)}</span></div>`).join(''):'<div class="xi mute">Ничего не найдено</div>'; }
+function setBoost(k,v){ if(!LIVE())return; v=Math.min(100,Math.max(0,Math.round(toInt(v)/5)*5)); const b={...BOOST(SET_PART)}; if(v)b[k]=v; else delete b[k]; MEMBOOST[SET_PART]=b; buildSources(); renderSet(); render(); }
+function setLT(c,f,v){ if(!LIVE())return; SRCS.forEach(s=>{ const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r[f]=toInt(v); }); buildSources(); renderSet(); render(); }
+function setBlocked(c,v){ if(!LIVE())return; const s=SET_SRC; if(SRC[s].wb)return; const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r.blocked=!!v; buildSources(); renderSet(); render(); }
+function setExcl(s,pid,v){ if(!LIVE())return; const ex=SET[s].excl; if(!v&&!confirm('Вернуть в расчёт?'))return; v?ex.add(pid):ex.delete(pid); buildSources(); renderSet(); render(); }
+function buildSources(){
+  const mergeBoost=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEach(p=>Object.assign(out,BOOST(p.k))); return out; };
+  SET.ip.boost=mergeBoost('ip'); SET.ooo.boost=mergeBoost('ooo'); SET.wb.boost=mergeBoost('wb');
+  MODEL.ip=needBuild({...C.ip,set:SET.ip,cost:COST.ip,live:LIVE()}).map(p=>({...p,src:'ip',m:matrixIp(p.offer_id)}));
+  MODEL.ooo=needBuild({...C.ooo,set:SET.ooo,cost:COST.ooo,live:LIVE()}).map(p=>({...p,src:'ooo',m:matrixOoo(p.offer_id)}));
+  MODEL.wb=needBuild({...C.wb,set:SET.wb,cost:COST.wb,live:LIVE()}).map(p=>({...p,src:'wb',m:'m1'}));
+  combine();
+}
+async function setSave(){
+  if(!HAS_PLAN){ document.getElementById('err').textContent='Нужен SQL purchase_needs_month — настройки пока не сохраняются.'; closeSet(); return; }
+  if(!LIVE()){ closeSet(); return; }
+  try{
+    const settings={lead_times:unifiedLT(), boost:Object.fromEntries(PARTS.map(p=>[p.k,BOOST(p.k)])),
+      blocked:Object.fromEntries(SRCS.map(s=>[s,ltClusters().filter(c=>blocked(s,c))])),
+      excluded:Object.fromEntries(SRCS.map(s=>[s,[...EXCL(s)]]))};
+    const parts={...(PLAN.parts||{})};
+    if(PENDING) parts[PENDING]={...(parts[PENDING]||{}),created:true};   // «Создать заявку» + «Сохранить» = часть создана
+    await upsert('ip','purchase_needs_month',[{month:MONTH,status:ST()||'draft',parts,settings}],'month');
+    // зеркалим сроки/повышение/исключения в месяц каждого источника (ими живут страницы заявок)
+    for(const s of SRCS){ const lead={};
+      ltClusters().forEach(c=>{ const r=SET.ip.lt[c]||SET[s].lt[c]; if(r)lead[c]={...r,blocked:blocked(s,c)}; });
+      const body={lead_times:lead,demand_boost:boostFor(s),excluded_products:[...EXCL(s)]};
+      if(!SRCST(s)) await upsert(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',[{month:MONTH,status:'draft',...body}],'month');
+      else await patch(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',`month=eq.${MONTH}`,body); }
+    closeSet(); await loadMonth();
+  }catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+}
+const unifiedLT=()=>{ const out={}; ltClusters().forEach(c=>{ const r=SET.ip.lt[c]; if(r)out[c]=Object.fromEntries(NEED_LT_F.map(f=>[f,r[f]||0]).concat([['target_days',r.target_days||0]])); }); return out; };
+const boostFor=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEach(p=>Object.assign(out,BOOST(p.k))); return out; };
+
+// ===== прочее =====
+function shiftMonth(n){ MONTH=addMonth(MONTH,n); OPEN_ITEM=new Set(); loadMonth().catch(e=>document.getElementById('err').textContent='Ошибка: '+e.message); }
+if(BA_AUTH.has(SUPABASE_URL))go();
+</script>
+</body></html>
