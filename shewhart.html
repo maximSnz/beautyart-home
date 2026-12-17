@@ -790,7 +790,7 @@ async function renderPlan(fast){
 
 // === рекомендуемый план по товарам ===
 // менеджеры — как matrixOf в plan.html юрлица: префиксы Ильи, остальные — Ольга
-const MANAGER_M1={ip:/^(?:CAP|GLV|SEAL|RNC(?!-COAT-YEL$))-/,ooo:/^(CAP|INS|FW|MS|ML|SE)-/,wb:/./};   // WB ведёт только Илья; ИП: RNC-COAT-YEL — Ольга (10.12.2026)
+const MANAGER_M1={ip:/^(?:CAP|GLV(?!-LAT-ADM-YLW-)|SEAL|RNC(?!-COAT-YEL$))-/,ooo:/^(CAP|INS|FW|MS|ML|SE)-/,wb:/./};   // WB ведёт только Илья; ИП: исключения Ольги — RNC-COAT-YEL (10.12.2026), GLV-LAT-ADM-YLW-* (17.12.2026)
 const matrixOf=(b,offer)=>MANAGER_M1[b].test(offer)?'m1':'m2';
 // перчатки — группа по производителю, цвету и фасовке, как gloveFamily в index.html / plan.html
 const GLV_COLORS=new Set(['BLK','BLU','PNK','GRY','YLW','PUR','CLR','WHT','GRN','RED','ORG','BRN','BEG']);
@@ -1001,7 +1001,7 @@ function renderProductsBody(ents,plans,k,ra,all){
 }
 // окно РНП по щелчку на артикул (16.11.2026, решение владельца — как на главной, вид «РНП»): Ozon — plan.html?embed=1 своего юрлица,
 // WB — wb-pulse.html?embed=1; у группы перчаток — РНП группы (семейство). Метки v — те же, что PR_RNP_V / PR_WB_V в index.html (менять вместе)
-const RNP_V={ozon:'20261215a',wb:'20261116u'};
+const RNP_V={ozon:'20261217a',wb:'20261116u'};
 function openRnp(ev,b,key){if(ev)ev.stopPropagation();
   const wb=!!BASES[b].wb,src=wb?`../beautyart/wb-pulse.html?embed=1&v=${RNP_V.wb}&pulse=${encodeURIComponent(key)}`
     :`../${b==='ooo'?'beautyart-ooo':'beautyart'}/plan.html?embed=1&v=${RNP_V.ozon}&pulse=${encodeURIComponent(key)}`;
