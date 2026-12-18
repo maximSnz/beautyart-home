@@ -187,6 +187,7 @@
     </div>
   </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="auth.js?v=20261021"></script>
 <script>
@@ -532,20 +533,43 @@ function openShip(){
 }
 function closeShip(){ document.getElementById('shipModal')?.classList.remove('on'); }
 const SHIP_H=['Наименование','Поставщик/Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','Комментарий фулфилмент','Объем, %','Артикул озон'];
-function shipSheet(name,rows){
-  const ws=XLSX.utils.aoa_to_sheet([[name],SHIP_H,...rows]);
-  ws['!cols']=[{wch:44},{wch:14},{wch:18},{wch:16},{wch:9},{wch:7},{wch:22},{wch:10},{wch:24}];
+const SHIP_W=[44,14,18,16,9,7,22,10,24];
+// 18.12.2026: файл отгрузки строится ExcelJS — проценты в формате % и цветное оформление (xlsx-community стили не пишет)
+function shipSheet(wb,name,rows){
+  const ws=wb.addWorksheet(String(name).slice(0,31));
+  ws.columns=SHIP_W.map(w=>({width:w}));
+  const t=ws.addRow([String(name)]); t.height=22; t.font={bold:true,size:12,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle'};
+  ws.mergeCells(t.number,1,t.number,SHIP_H.length);
+  for(let i=1;i<=SHIP_H.length;i++) t.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF544273'}};
+  const h=ws.addRow(SHIP_H); h.height=30; h.font={bold:true,color:{argb:'FF1C0D2E'}}; h.alignment={wrapText:true,vertical:'middle'};
+  h.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0EAF6'}}; c.border={bottom:{style:'thin',color:{argb:'FF9C8FB5'}}}; });
+  let sTr=0,sSht=0,sOb=0;
+  rows.forEach((r,i)=>{
+    const row=ws.addRow(r); sTr+=r[4]||0; sSht+=r[5]||0; sOb+=r[7]||0;
+    row.getCell(3).numFmt='@'; row.getCell(4).numFmt='@';
+    row.getCell(5).alignment={horizontal:'right'}; row.getCell(6).alignment={horizontal:'right'};
+    const pc=row.getCell(8); pc.numFmt='0.00%'; pc.alignment={horizontal:'right'};
+    if(i%2) row.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F9FB'}}; });
+  });
+  const tot=ws.addRow(['Итого','','','',sTr,sSht,'',sOb,'']); tot.font={bold:true};
+  tot.getCell(5).alignment={horizontal:'right'}; tot.getCell(6).alignment={horizontal:'right'};
+  tot.getCell(8).numFmt='0.00%'; tot.getCell(8).alignment={horizontal:'right'};
+  tot.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
+  ws.views=[{state:'frozen',ySplit:2}];
   return ws;
 }
-function shipSave(wb,fileName){
-  if(!Object.keys(wb.Sheets||{}).length){ document.getElementById('err').textContent='Отгрузка: нечего выгружать (нет распределённых коробов).'; return; }
-  XLSX.writeFile(wb,fileName);
+async function shipSave(wb,fileName,err){
+  if(!wb.worksheets.length){ err.textContent='Отгрузка: нечего выгружать (нет распределённых коробов).'; return; }
+  const buf=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 async function exportShip(kind){
   closeShip();
   const err=document.getElementById('err'); err.textContent='';
-  if(!window.XLSX){ err.textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
-  const wb=XLSX.utils.book_new();
+  if(!window.ExcelJS){ err.textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
+  const wb=new ExcelJS.Workbook();
   try{
     if(kind==='wb'){
       const [dist,lines,wp]=await Promise.all([
@@ -558,10 +582,10 @@ async function exportShip(kind){
       Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([sc,rows])=>{
         const a=rows.sort((x,y)=>String(P[x.chrt_id]?.vendor_code||'').localeCompare(String(P[y.chrt_id]?.vendor_code||''))).map(d=>{
           const p=P[d.chrt_id]||{}, l=L[d.chrt_id]||{}, art=String(p.vendor_code||p.chrt_id)+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'');
-          return [p.title||art,p.supplier||'—',p.barcode||'', '', d.b, d.b*(Number(l.box_qty)||0), '', r1(d.b/(tot[d.chrt_id]||1)), art]; });
-        XLSX.utils.book_append_sheet(wb,shipSheet(sc,a),sc.slice(0,31));
+          return [p.title||art,p.supplier||'—',String(p.barcode||''),'', d.b, d.b*(Number(l.box_qty)||0), '', (d.b/(tot[d.chrt_id]||1)), art]; });
+        shipSheet(wb,sc,a);
       });
-      shipSave(wb,`Отгрузка_WB_${WEEK}.xlsx`); return;
+      await shipSave(wb,`Отгрузка_WB_${WEEK}.xlsx`,err); return;
     }
     const base=kind;
     const [lines,prod]=await Promise.all([
@@ -573,10 +597,10 @@ async function exportShip(kind){
     Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([cl,rows])=>{
       const a=rows.sort((x,y)=>String(P[x.product_id]?.offer_id||'').localeCompare(String(P[y.product_id]?.offer_id||''))).map(l=>{
         const p=P[l.product_id]||{};
-        return [p.name||p.offer_id||'',p.supplier||'—',p.barcode||'',p.box_barcode||'',l.b,l.b*(Number(l.box_qty)||0),'',r1(l.b/(tot[l.product_id]||1)),p.offer_id||'']; });
-      XLSX.utils.book_append_sheet(wb,shipSheet(cl,a),cl.slice(0,31));
+        return [p.name||p.offer_id||'',p.supplier||'—',String(p.barcode||''),String(p.box_barcode||''),l.b,l.b*(Number(l.box_qty)||0),'',(l.b/(tot[l.product_id]||1)),p.offer_id||'']; });
+      shipSheet(wb,cl,a);
     });
-    shipSave(wb,`Отгрузка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`);
+    await shipSave(wb,`Отгрузка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
   }catch(e){ fail(e); }
 }
 // блокирующее окно на время записи (18.12.2026): во время записи нельзя случайно закрыть/обновить страницу или щёлкнуть мимо
