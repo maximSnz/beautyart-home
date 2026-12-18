@@ -307,7 +307,7 @@ function render(){
   groups.forEach(([s,g],gi)=>{const open=OPENG.has(s)||q;   // по умолчанию поставщики свёрнуты (16.11.2026, решение владельца)
     h+=`<tr class="grp" onclick="toggleG(${gi})"><td colspan="${NC}"><span class="tg">${open?'▾':'▸'}</span>${esc(s)} — ${g.length} тов. · к закупке ${nf.format(S(g,buyOf))} кор.${g.some(it=>agOf(it)!=null)?` · согласовано ${nf.format(S(g,it=>agOf(it)||0))} кор.`:''}</td></tr>`;
     if(!open)return;
-    g.sort((a,b)=>buyOf(b)-buyOf(a)||String(a.art).localeCompare(String(b.art))).forEach(it=>{
+    g.sort((a,b)=>String(a.art).localeCompare(String(b.art))).forEach(it=>{
       const b=buyOf(it),ag=agOf(it),f=factOf(it),d=debtOf(it),pc=k=>{const x=it.parts[k];return x&&x.req?`<span title="${x.req} кор. площадки × ${x.box||'?'} шт">${nf.format(r1(U(it,x,x.req)))}</span>`:'<span class="mute">—</span>';};
       const id=esc(it.key),cm=parts(it).map(x=>x.comment).filter(Boolean)[0]||'';
       h+=`<tr class="prow" onclick="toggle('${id}')"><td><b>${esc(it.art)}</b>${it.onlyWb?'<span class="tag">только WB</span>':''}<div class="pname">${esc(it.name)}</div>${it.noBox.length?`<div class="bad" style="font-size:.8em">нет «в коробе»: ${it.noBox.join(', ')}</div>`:''}</td>
