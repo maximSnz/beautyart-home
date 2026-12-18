@@ -53,6 +53,20 @@
  input.num{-moz-appearance:textfield;appearance:textfield}
  .tag{display:inline-block;border-radius:5px;padding:0 5px;font-size:.78em;margin-left:4px;background:rgba(84,66,115,.1);color:#544273}
  @media (max-width:900px){ table.pt{min-width:1000px} }
+  /* полоса стадий недели и её меню (как на страницах заявок; 18.12.2026) */
+  .stepswrap{position:relative}
+  .steps{display:flex;gap:6px;margin:8px 0 10px;flex-wrap:wrap}
+  .step{flex:1;min-width:150px;padding:8px 10px;border-radius:10px;background:#f8f9fb;border:2px solid rgba(84,66,115,.1);color:#94a3b8;font-size:.9em;position:relative;transition:transform .2s,box-shadow .2s,border-color .2s}
+  .step.on{border-color:#E33D78;color:#1C0D2E;background:linear-gradient(90deg,rgba(120,166,199,.15),rgba(227,61,120,.12))}
+  .step.done{color:#22c55e}.step.go{cursor:pointer}
+  .step.go:hover{transform:translateY(-2px);border-color:#E33D78;box-shadow:0 6px 14px rgba(227,61,120,.2)}
+  .step .stw{display:block;font-size:.78em;color:#94a3b8;margin-top:3px}
+  .stepPop{position:absolute;z-index:40;top:100%;left:0;margin-top:6px;background:#fff;border:1px solid rgba(84,66,115,.15);border-radius:12px;box-shadow:0 12px 28px rgba(28,13,46,.18);padding:10px 12px;min-width:280px;display:none}
+  .stepPop.on{display:block}
+  .stepPop .spt{font-size:.85em;color:#94a3b8;margin:0 0 8px}
+  .stepPop .spr{display:flex;align-items:center;gap:8px;padding:4px 0}
+  .stepPop .spr b{flex:1;font-weight:normal;color:#1C0D2E}
+  .stepPop .done{color:#22c55e}
 </style><style>
  /* === Единая шапка и ширина рабочего пространства (эталон — beautyart-home) === */
  .header{max-width:1700px;margin:0 auto 16px;display:flex;align-items:center;padding:14px 26px;gap:20px;border:1px solid rgba(255,255,255,.3);border-radius:16px;background:rgba(255,255,255,.15);box-shadow:0 8px 32px rgba(28,13,46,.2);box-sizing:border-box;position:relative;z-index:200}
@@ -102,6 +116,7 @@
       <span style="flex:1"></span>
       <span id="actions"></span>
     </div>
+    <div class="stepswrap"><div class="steps" id="steps"></div><div class="stepPop" id="stepPop"></div></div>
     <div class="plats" id="plats"></div>
     <div class="cards" id="cards"></div>
     <div class="sec">Поставщики — щелчок скачивает Excel</div>
@@ -136,6 +151,9 @@ const PL=[{k:'ip',name:'Ozon ИП',base:'ip',wb:false,page:'https://maximsnz.git
           {k:'ooo',name:'Ozon ООО',base:'ooo',wb:false,page:'https://maximsnz.github.io/beautyart-ooo/purchase.html'},
           {k:'wb',name:'WB',base:'ip',wb:true,page:'https://maximsnz.github.io/beautyart/wb-purchase.html'}];
 const STN={draft:'черновик менеджера',at_buyer:'у закупщика',distribution:'распределение',closed:'закрыта'};
+// стадии недели — как на страницах заявок (18.12.2026); в supply.html у трёх площадок своя стадия, полоса берёт самую раннюю
+const STAGES=[['draft','Заявка менеджера'],['at_buyer','Закупщик: ФФ и согласование'],['distribution','Распределение по кластерам'],['closed','Закрыта']];
+const RANK={draft:0,at_buyer:1,distribution:2,closed:3};
 const DEMAND_DAYS=28;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
@@ -205,6 +223,13 @@ async function loadBase(){
 const stOf=k=>WEEKS[k][WEEK]?.status||null;
 const EDIT=()=>PL.every(p=>stOf(p.k)==='at_buyer');
 const FACT_ED=()=>PL.every(p=>stOf(p.k)==='closed');
+// стадия полосы — самая ранняя из трёх недель (нет недели — как «черновик»); ни одной недели — null
+const stageOf=()=>{const ss=PL.map(p=>stOf(p.k));if(ss.every(s=>!s))return null;return STAGES[Math.min(...ss.map(s=>RANK[s]??0))][0];};
+// отметки стадии «Закупщик» (18.12.2026): Илья/Ольга — отправили свои заявки по всем своим площадкам; Анна — согласовала
+const sentFlag=(k,m)=>!!(WEEKS[k][WEEK]?.demand_boost||{})[m+'|sent'];
+const wbSent=()=>{const s=stOf('wb');return !!s&&s!=='draft';};
+const mgrSent=m=>m==='m1'?(sentFlag('ip','m1')&&sentFlag('ooo','m1')&&wbSent()):(sentFlag('ip','m2')&&sentFlag('ooo','m2'));
+const annaDone=()=>PL.every(p=>['distribution','closed'].includes(stOf(p.k)));
 
 async function loadWeek(){
   document.getElementById('err').textContent='';
@@ -298,7 +323,8 @@ function render(){
     :fe?'<span class="ok">все три недели закрыты — можно вносить факт</span>'
     :(PL.every(p=>['distribution','closed'].includes(stOf(p.k)))?'согласовано — распределение на страницах площадок'
       :`ждём: ${wait.map(p=>p.name+' ('+(stOf(p.k)?STN[stOf(p.k)]:'заявки нет')+')').join(', ')}`);
-  document.getElementById('actions').innerHTML=ed?`<button onclick="agree()">Согласовано</button>`:'';
+  document.getElementById('actions').innerHTML='';   // «Согласовано» — в меню стадии «Закупщик» (18.12.2026)
+  renderSteps();
   document.getElementById('meta').textContent=`Товаров в заявках: ${ITEMS.length} · единица — короба Ozon (только WB — короба WB)`;
   const v=shown(),tb=S(v,buyOf),ta=S(v.filter(it=>agOf(it)!=null),agOf);
   document.getElementById('cards').innerHTML=[
@@ -356,6 +382,29 @@ function render(){
 }
 function toggle(k){OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render();}
 function toggleG(i){const s=SUP_LIST[i];OPENG.has(s)?OPENG.delete(s):OPENG.add(s);render();}
+// ===== полоса стадий и меню Анны (18.12.2026): стадии — отражение статуса недель, действие только у «Закупщика» =====
+let STEP_I=-1;
+function stepPopClose(){const p=document.getElementById('stepPop');if(p)p.classList.remove('on');STEP_I=-1;}
+function stepMenu(i,el){const p=document.getElementById('stepPop');if(!p||i!==1)return;
+  if(p.classList.contains('on')&&STEP_I===i){stepPopClose();return;}
+  STEP_I=i;
+  if(el){p.style.left=Math.max(0,el.offsetLeft)+'px';p.style.top=(el.offsetTop+el.offsetHeight+6)+'px';p.style.minWidth=Math.max(280,el.offsetWidth)+'px';}
+  stepPopRender();}
+function stepPopRender(){
+  const pop=document.getElementById('stepPop');if(!pop||STEP_I!==1)return;
+  const ed=EDIT();
+  pop.innerHTML=`<div class="spt">${esc(STAGES[1][1])}</div>
+    <div class="spr"><b>Анна</b>${annaDone()?'<span class="done">✓ согласовано</span>':ed?'<button class="btn2" onclick="agree()">Согласование</button>':'<span class="mute">ждём все три заявки у закупщика</span>'}</div>`;
+  pop.classList.add('on');}
+document.addEventListener('click',e=>{if(!(e.target instanceof Element)||!e.target.closest('.stepswrap'))stepPopClose();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stepPopClose();});
+function renderSteps(){
+  const st=stageOf(),stIdx=st?STAGES.findIndex(s=>s[0]===st):-1;
+  document.getElementById('steps').innerHTML=STAGES.map((s,i)=>{
+    const back=i<stIdx,marks=i===1?`<span class="stw">Илья ${mgrSent('m1')?'✓':'—'} · Ольга ${mgrSent('m2')?'✓':'—'} · Анна ${annaDone()?'✓':'—'}</span>`:'';
+    const cls=['step',i===stIdx?'on':i<stIdx?'done':'',i===1?'go':'',back?'back':''].filter(Boolean).join(' ');
+    return `<div class="${cls}" data-i="${i}"${i===1?` onclick="stepMenu(1,this)"`:''} title="${esc(s[1])}">${i<stIdx?'✓ ':''}${esc(s[1])}${marks}</div>`;}).join('');
+  if(STEP_I>=0)stepPopRender();}
 function shiftWeek(n){WEEK=addD(WEEK,n);OPEN.clear();loadWeek().catch(e=>document.getElementById('err').textContent='Ошибка: '+e.message);}
 function fail(e){document.getElementById('err').textContent='Не сохранилось: '+e.message;}
 
@@ -426,7 +475,7 @@ async function wbShares(){
     Object.keys(s).forEach(k=>s[k]/=t);return s;};
   return {SCS,shares};}
 async function agree(){
-  const err=document.getElementById('err');err.textContent='';
+  const err=document.getElementById('err');err.textContent='';stepPopClose();
   if(!EDIT()){err.textContent='Согласовать можно, только когда все три заявки у закупщика.';return;}
   const miss=[];ITEMS.forEach(it=>parts(it).forEach(x=>{if(x.req-x.ff>0&&x.ag==null)miss.push(PL.find(p=>p.k===x.k).name+' '+x.art);}));
   if(miss.length){err.textContent=`Заполните «Согласовано» по всем товарам к закупке (не заполнено: ${miss.length}, напр. ${miss.slice(0,3).join(', ')})`;return;}
