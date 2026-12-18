@@ -533,7 +533,7 @@ function openShip(){
 }
 function closeShip(){ document.getElementById('shipModal')?.classList.remove('on'); }
 const SHIP_H=['Наименование','Поставщик/Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','Комментарий фулфилмент','Объем, %','Артикул озон'];
-const SHIP_W=[44,14,18,16,9,7,22,10,24];
+const SHIP_W=[44,16,18,16,9,7,20,17,26];
 // 18.12.2026: подсказка по загрузке паллет (норма 0,8–1,15) — как на карте паллет: «5 паллет по 0,92»
 function palHint(x){
   if(!(x>1e-9)) return '';
@@ -547,13 +547,14 @@ function palHint(x){
 function shipSheet(wb,name,rows){
   const ws=wb.addWorksheet(String(name).slice(0,31));
   ws.columns=SHIP_W.map(w=>({width:w}));
-  const t=ws.addRow([String(name)]); t.height=22; t.font={bold:true,size:12,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle'};
+  const t=ws.addRow([String(name)]); t.height=22; t.font={bold:true,size:12,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle',wrapText:true};
   ws.mergeCells(t.number,1,t.number,SHIP_H.length);
   for(let i=1;i<=SHIP_H.length;i++) t.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF544273'}};
-  const h=ws.addRow(SHIP_H); h.height=30; h.font={bold:true,color:{argb:'FF1C0D2E'}}; h.alignment={wrapText:true,vertical:'middle'};
-  h.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0EAF6'}}; c.border={bottom:{style:'thin',color:{argb:'FF9C8FB5'}}}; });
-  // 18.12.2026: внутри кластера — группы по поставщику (по умолчанию свёрнуты, раскрываются «+» в Excel);
-  // строка поставщика — с его итогами, внизу листа — общий «Итого» по кластеру
+  const h=ws.addRow(SHIP_H); h.height=30; h.font={bold:true,color:{argb:'FF1C0D2E'}};
+  h.eachCell(c=>{ c.alignment={wrapText:true,vertical:'middle',horizontal:'center'}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0EAF6'}}; c.border={bottom:{style:'thin',color:{argb:'FF9C8FB5'}}}; });
+  // 18.12.2026: перенос текста во всех ячейках (длинные названия/артикулы/подсказка загрузки не влезают в ширину)
+  const right=c=>{ c.alignment={horizontal:'right',vertical:'top',wrapText:true}; };
+  const wrap=c=>{ c.alignment={wrapText:true,vertical:'top'}; };
   const bySup=new Map();
   rows.forEach(r=>{ const s=String(r[1]||'—'); if(!bySup.has(s))bySup.set(s,[]); bySup.get(s).push(r); });
   let sTr=0,sSht=0,sOb=0;
@@ -562,20 +563,20 @@ function shipSheet(wb,name,rows){
     const gTr=rs.reduce((a,r)=>a+(r[4]||0),0), gSht=rs.reduce((a,r)=>a+(r[5]||0),0), gOb=rs.reduce((a,r)=>a+(r[7]||0),0);
     sTr+=gTr; sSht+=gSht; sOb+=gOb;
     const gh=ws.addRow([sup,'','','',gTr,gSht,'',gOb,'']); gh.font={bold:true};
-    gh.getCell(5).alignment={horizontal:'right'}; gh.getCell(6).alignment={horizontal:'right'};
-    gh.getCell(8).numFmt='0.00%'; gh.getCell(8).alignment={horizontal:'right'};
-    gh.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEFE9F5'}}; c.border={bottom:{style:'hair',color:{argb:'FFD7CDE6'}}}; });
+    gh.eachCell(c=>{ wrap(c); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEFE9F5'}}; c.border={bottom:{style:'hair',color:{argb:'FFD7CDE6'}}}; });
+    right(gh.getCell(5)); right(gh.getCell(6));
+    gh.getCell(8).numFmt='0.00%'; right(gh.getCell(8));
     rs.forEach((r,i)=>{ const row=ws.addRow(r); row.outlineLevel=1; row.hidden=true;
+      row.eachCell(c=>{ wrap(c); if(i%2) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F9FB'}}; });
       row.getCell(3).numFmt='@'; row.getCell(4).numFmt='@';
-      row.getCell(5).alignment={horizontal:'right'}; row.getCell(6).alignment={horizontal:'right'};
-      const pc=row.getCell(8); pc.numFmt='0.00%'; pc.alignment={horizontal:'right'};
-      if(i%2) row.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F9FB'}}; }); });
+      right(row.getCell(5)); right(row.getCell(6));
+      const pc=row.getCell(8); pc.numFmt='0.00%'; right(pc); });
   });
   const tot=ws.addRow(['Итого','','','',sTr,sSht,'',sOb,'']); tot.font={bold:true};
-  tot.getCell(5).alignment={horizontal:'right'}; tot.getCell(6).alignment={horizontal:'right'};
+  tot.eachCell(c=>{ wrap(c); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
+  right(tot.getCell(5)); right(tot.getCell(6));
   const hint=palHint(sOb);
-  tot.getCell(8).numFmt=hint?`0.00%" (${hint})"`:'0.00%'; tot.getCell(8).alignment={horizontal:'right'};
-  tot.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
+  tot.getCell(8).numFmt=hint?`0.00%" (${hint})"`:'0.00%'; right(tot.getCell(8));
   ws.properties.outlineProperties={summaryBelow:false,summaryRight:true};
   ws.views=[{state:'frozen',ySplit:2}];
   return ws;
