@@ -522,7 +522,7 @@ async function copyBuyToAg(){
 // остаток округления — по большей дробной части, затем по заявленному и спросу
 function distributeOzon(tot,rows){
   rows.forEach(r=>r.dist=0);const w=rows.filter(r=>r.req>0);if(!tot||!w.length)return;
-  const base=S(w,r=>r.req);let used=0;
+  const base=S(w,r=>r.req);tot=Math.min(tot,base);let used=0;   // 18.12.2026: раскладываем не больше заявленного
   const ps=w.map(r=>{const x=tot*r.req/base,f=Math.floor(x);used+=f;return {r,f,rem:x-f};});
   ps.sort((a,b)=>b.rem-a.rem||b.r.req-a.r.req||(Number(b.r.ads)||0)-(Number(a.r.ads)||0));
   for(let i=0;i<tot-used&&i<ps.length;i++)ps[i].f++;
@@ -564,9 +564,12 @@ async function agree(){
           rs.forEach(r=>{if(r.req>0||r.dist>0)rows.push({week:WEEK,product_id:Number(pid),cluster:r.c,distributed_boxes:r.dist||0,updated_at:now});});});
         await upsert(p.base,'purchase_lines',rows,'week,product_id,cluster');
       }else{
-        const {SCS,shares}=await wbShares();
+        const [{SCS,shares},rl]=await Promise.all([
+          wbShares(),
+          getAll('ip',`wb_purchase_lines?select=chrt_id,requested_boxes&week=eq.${WEEK}&order=chrt_id`)]);
+        const rm={};rl.forEach(l=>rm[l.chrt_id]=(rm[l.chrt_id]||0)+(l.requested_boxes||0));
         const sup=await getAll('ip',`wb_purchase_supply?select=chrt_id,ff_boxes,agreed_boxes&week=eq.${WEEK}&order=chrt_id`);
-        const rows=[];sup.forEach(s=>{const tot=(s.ff_boxes||0)+(s.agreed_boxes||0);if(!tot)return;const d=splitBoxes(tot,shares(s.chrt_id));
+        const rows=[];sup.forEach(s=>{const tot=Math.min((s.ff_boxes||0)+(s.agreed_boxes||0),rm[s.chrt_id]||0);if(!tot)return;const d=splitBoxes(tot,shares(s.chrt_id));   // 18.12.2026: не больше заявленного
           SCS.forEach(sc=>rows.push({week:WEEK,chrt_id:s.chrt_id,sc,boxes:d[sc]||0,updated_at:now}));});
         await upsert('ip','wb_purchase_dist',rows,'week,chrt_id,sc');
       }
