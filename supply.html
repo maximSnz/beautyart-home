@@ -20,6 +20,23 @@
  .wbar .wlbl{font-size:1.25em;color:#1C0D2E;min-width:170px;text-align:center}
  .btn2{background:#fff;color:#544273;border:2px solid rgba(84,66,115,.2)}
  .btn2:hover{border-color:#E33D78;color:#E33D78}
+ .wbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;box-sizing:border-box;background:#fff;color:#544273;border:2px solid rgba(84,66,115,.2);border-radius:8px;font-size:1.05em;line-height:1;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s,color .2s}
+ .wbtn .gi{font-size:17px;line-height:1;font-style:normal}
+ .wbtn:hover{border-color:#E33D78;color:#E33D78;transform:translateY(-2px);box-shadow:0 6px 14px rgba(227,61,120,.2)}
+ .wbtn:active{transform:translateY(0);box-shadow:none}
+ .wbtn:disabled{opacity:.4;cursor:default}.wbtn:disabled:hover{transform:none;box-shadow:none;border-color:rgba(84,66,115,.2);color:#544273}
+ /* модальное окно подтверждения (как на страницах заявок; 18.12.2026) */
+ .smodal{position:fixed;inset:0;z-index:1000;background:rgba(28,13,46,.42);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .2s}
+ .smodal.on{opacity:1;pointer-events:auto}
+ .spanel{background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(28,13,46,.35);width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;transform:translateY(14px) scale(.98);transition:transform .22s}
+ .smodal.on .spanel{transform:none}
+ .shead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px 12px;border-bottom:1px solid rgba(84,66,115,.12)}
+ .stitle{font-size:1.35em;color:#1C0D2E}.ssub{font-size:.88em;color:#94a3b8;margin-top:3px}
+ .sx{background:none;border:0;font-size:1.3em;color:#94a3b8;cursor:pointer;padding:2px 6px;border-radius:8px}.sx:hover{color:#E33D78;background:#fdf2f7}
+ .sbody{padding:14px 22px 20px}
+ .sact{display:flex;gap:10px;align-items:center;margin-top:16px}
+ .btn2.danger{background:#E33D78;border-color:#E33D78;color:#fff}
+ .btn2.danger:hover{border-color:#c62b64;color:#fff}
  .plats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 12px}
  .plat{background:#f8f9fb;border:2px solid rgba(84,66,115,.1);border-radius:12px;padding:10px 12px;font-size:.9em}
  .plat.go{border-color:#22c55e}.plat.wait{border-color:#d97706}
@@ -109,9 +126,10 @@
     <div class="meta" id="meta">загрузка…</div>
     <div class="err" id="err"></div>
     <div class="wbar">
-      <button class="btn2" onclick="shiftWeek(-7)" title="Предыдущая неделя">◀</button>
+      <button class="wbtn" onclick="shiftWeek(-7)" title="Предыдущая неделя"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.5 1.5 3 6l5.5 4.5z" fill="currentColor"/></svg></button>
       <div class="wlbl" id="wlbl"></div>
-      <button class="btn2" onclick="shiftWeek(7)" title="Следующая неделя">▶</button>
+      <button class="wbtn" onclick="shiftWeek(7)" title="Следующая неделя"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 1.5 9 6l-5.5 4.5z" fill="currentColor"/></svg></button>
+      <button class="wbtn" id="buyBtn" onclick="openBuy()" title="Разовая переноска: «Согласовано» = «К закупке» за выбранную неделю (перезаписывает)"><span class="gi">⇄</span></button>
       <span class="mute" id="wnote"></span>
       <span style="flex:1"></span>
       <span id="actions"></span>
@@ -128,6 +146,15 @@
       согласованное. Распределение по кластерам Ozon и СЦ WB — на страницах заявок площадок.</div>
     <div class="toolbar"><input id="q" placeholder="Поиск по артикулу / названию / поставщику" oninput="render()"></div>
     <div class="scroll"><table id="t" class="pt"></table></div>
+  </div>
+</div>
+<div class="smodal" id="buyModal" onclick="if(event.target===this)closeBuy()">
+  <div class="spanel" role="dialog" aria-label="Перенос «К закупке» в «Согласовано»">
+    <div class="shead"><div><div class="stitle">⇄ Перенос «К закупке» в «Согласовано»</div><div class="ssub" id="buySub"></div></div><button class="sx" onclick="closeBuy()" title="Закрыть (Esc)">✕</button></div>
+    <div class="sbody">
+      <div id="buyText"></div>
+      <div class="sact"><button class="btn2" onclick="closeBuy()">Отмена</button><span style="flex:1"></span><button class="btn2 danger" onclick="buyGo()">Перезаписать</button></div>
+    </div>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -397,7 +424,7 @@ function stepPopRender(){
     <div class="spr"><b>Анна</b>${annaDone()?'<span class="done">✓ согласовано</span>':ed?'<button class="btn2" onclick="agree()">Согласование</button>':'<span class="mute">ждём все три заявки у закупщика</span>'}</div>`;
   pop.classList.add('on');}
 document.addEventListener('click',e=>{if(!(e.target instanceof Element)||!e.target.closest('.stepswrap'))stepPopClose();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')stepPopClose();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){stepPopClose();closeBuy();}});
 function renderSteps(){
   const st=stageOf(),stIdx=st?STAGES.findIndex(s=>s[0]===st):-1;
   document.getElementById('steps').innerHTML=STAGES.map((s,i)=>{
@@ -444,6 +471,23 @@ async function setFaceFact(k,fk,v){
     for(const x of ps){const val=sp?(sp[x.k]||0):null;x.fact=val===x.ag?null:val;await savePart(it,x,'fact');}
   }catch(e){fail(e);}
   render();}
+
+// РАЗОВО (18.12.2026, для недели 14.12): «Согласовано» := «К закупке» (= заявлено − ФФ, ≥ 0) по всем площадкам; кнопка ⇄ у переключателя недель. Убрать после переноса.
+function openBuy(){
+  const m=document.getElementById('buyModal');if(!m)return;
+  document.getElementById('buySub').textContent=`Неделя ${ddmm(WEEK)}–${ddmm(addD(WEEK,6))} · «Согласовано» ← «К закупке» (заявлено − ФФ)`;
+  document.getElementById('buyText').innerHTML=`<div class="note" style="font-size:.95em;color:#1C0D2E">По <b>всем трём площадкам</b> (Ozon ИП, Ozon ООО, WB) «Согласовано» будет <b>перезаписано</b> значением «К закупке» = заявлено − ФФ (не меньше 0), в коробах площадки.</div><div class="bad" style="margin-top:10px">Уже введённые «Согласовано» этой недели будут потеряны. Продолжать?</div>`;
+  m.classList.add('on');}
+function closeBuy(){document.getElementById('buyModal')?.classList.remove('on');}
+async function buyGo(){closeBuy();await copyBuyToAg();}
+async function copyBuyToAg(){
+  const err=document.getElementById('err');err.textContent='';
+  if(!ITEMS.length){err.textContent='Нет товаров за эту неделю.';return;}
+  let n=0;
+  try{for(const it of ITEMS)for(const x of parts(it)){const v=Math.max(x.req-(x.ff||0),0);if(x.ag===v&&x.ag!=null)continue;x.ag=v;await savePart(it,x,'sup');n++;}}catch(e){fail(e);return;}
+  await loadWeek();
+  document.getElementById('err').textContent=`Перенесено строк: ${n} (неделя ${ddmm(WEEK)}).`;
+}
 
 // ===== «Согласовано»: все три недели → «Распределение», раскладка как на страницах площадок =====
 // Ozon (копия distribute из purchase.html): обеспечено = ФФ + согласовано → по кластерам пропорционально заявленному;
