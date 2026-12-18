@@ -576,7 +576,11 @@ function shipSheet(wb,name,rows){
   tot.eachCell(c=>{ wrap(c); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
   right(tot.getCell(5)); right(tot.getCell(6));
   const hint=palHint(sOb);
-  tot.getCell(8).numFmt=hint?`0.00%" (${hint})"`:'0.00%'; right(tot.getCell(8));
+  // 18.12.2026: в «Итого» — текстом (число Excel не переносит и показывает ###): «462,00% (5 паллет по 0,92)»
+  const hc=tot.getCell(8);
+  if(hint){ hc.value=`${(sOb*100).toFixed(2).replace('.',',')}% (${hint})`; hc.font={bold:true}; }
+  else { hc.value=Math.round(sOb*10000)/100; hc.numFmt='0.00%'; }
+  right(hc);
   ws.properties.outlineProperties={summaryBelow:false,summaryRight:true};
   ws.views=[{state:'frozen',ySplit:2}];
   return ws;
