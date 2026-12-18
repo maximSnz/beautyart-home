@@ -108,7 +108,7 @@
     <div class="cards" id="sup"></div>
     <div class="sec">Согласование с поставщиком</div>
     <div class="note">Всё — в коробах Ozon (у товара только для WB — в коробах WB). «Согласовано» вводится одним числом на товар и делится между площадками
-      пропорционально заявленному — целыми коробами каждой площадки (у WB свой «в коробе»). «На ФФ» вводится по юрлицу: отдельно на ИП (Ozon ИП + WB)
+      пропорционально «К закупке» (заявлено − ФФ) — целыми коробами каждой площадки (у WB свой «в коробе»). «На ФФ» вводится по юрлицу: отдельно на ИП (Ozon ИП + WB)
       и на ООО (в раскрытии товара, общее число не вводится). «Факт» — после закрытия всех трёх недель, вводится тоже по юрлицу, по умолчанию —
       согласованное. Распределение по кластерам Ozon и СЦ WB — на страницах заявок площадок.</div>
     <div class="toolbar"><input id="q" placeholder="Поиск по артикулу / названию / поставщику" oninput="render()"></div>
@@ -122,7 +122,7 @@
 // Рабочее место закупщика: заявки недели трёх площадок (purchase_* ИП, purchase_* ООО, wb_purchase_* ИП) — одна строка на товар у поставщика.
 // Склейка: Ozon ИП ↔ ООО — по артикулу; WB ↔ Ozon — по штрихкоду, иначе по артикулу («артикул продавца-размер», М/Х/С кириллицей = латиница).
 // Единица — короба Ozon (у товара только для WB — короба WB); WB переводится через штуки. «Согласовано» — одно число на товар, делится
-// пропорционально заявленному (штуки), целыми коробами каждой площадки. «На ФФ» и «Факт» — по юрлицу: ИП (Ozon ИП + WB вместе — товар на ФФ общий)
+// пропорционально «К закупке» (заявлено − ФФ, в штуках), целыми коробами каждой площадки (18.12.2026; всё покрыто ФФ — по заявленному). «На ФФ» и «Факт» — по юрлицу: ИП (Ozon ИП + WB вместе — товар на ФФ общий)
 // и ООО, вводятся в раскрытии товара (18.12.2026, решение владельца); внутри юрлица делятся между площадками (ФФ — по заявленному, Факт — по
 // согласованному) и пишутся в таблицы закупщика площадок (purchase_supply ИП / ООО, wb_purchase_supply). Ввод — только когда все три недели у
 // закупщика (Факт — когда все три закрыты); «Согласовано» переводит все три недели в «Распределение» сразу и делает
@@ -280,6 +280,9 @@ function splitAmong(ps,it,tot,w){
   a.forEach((p,i)=>out[p.x.k]=best.n[i]);return out;}
 function splitParts(it,tot,w){return splitAmong(parts(it),it,tot,w);}
 const reqW=x=>x.req*(x.box>0?x.box:1);
+// вес «Согласовано» — «К закупке» = заявлено − ФФ (штуки), 18.12.2026; всё покрыто ФФ (сумма весов 0) — как раньше, по заявленному
+const buyW=x=>Math.max(x.req-(x.ff||0),0)*(x.box>0?x.box:1);
+const splitAg=(it,tot)=>S(parts(it),buyW)?splitAmong(parts(it),it,tot,buyW):splitParts(it,tot,reqW);
 
 // ===== отрисовка =====
 const shown=()=>{const q=document.getElementById('q').value.trim().toLowerCase();
@@ -363,17 +366,20 @@ async function savePart(it,x,f){
   else Object.assign(row,{ff_boxes:x.ff,agreed_boxes:x.ag,comment:x.comment||null,updated_at:now});
   await upsert(p.base,p.wb?'wb_purchase_supply':'purchase_supply',[row],p.wb?'week,chrt_id':'week,product_id');}
 const itemOf=k=>ITEMS.find(it=>it.key===k);
+// «Согласовано» — одно число на товар; делится по «К закупке» (заявлено − ФФ), а не по заявленному (18.12.2026, решение владельца)
 async function setTotal(k,v){
   if(!EDIT())return;const it=itemOf(k);if(!it)return;
   try{
     if(String(v).trim()===''){for(const x of parts(it)){if(x.req>0||x.ag!=null){x.ag=null;await savePart(it,x,'sup');}}}
-    else{const sp=splitParts(it,toInt(v),reqW);for(const x of parts(it)){if(!(x.req>0)&&x.ag==null)continue;x.ag=sp[x.k]||0;await savePart(it,x,'sup');}}
+    else{const sp=splitAg(it,toInt(v));for(const x of parts(it)){if(!(x.req>0)&&x.ag==null)continue;x.ag=sp[x.k]||0;await savePart(it,x,'sup');}}
   }catch(e){fail(e);}
   render();}
-// «На ФФ» — одно число на юрлицо (ИП включает WB / ООО); внутри юрлица делится пропорционально заявленному (18.12.2026, решение владельца)
+// «На ФФ» — одно число на юрлицо (ИП включает WB / ООО); внутри юрлица делится пропорционально заявленному (18.12.2026, решение владельца).
+// Новая ФФ меняет «К закупке», поэтому раскладка «Согласовано» пересчитывается по новому весу (18.12.2026)
 async function setFaceFF(k,fk,v){
   if(!EDIT())return;const it=itemOf(k),f=faceOf(fk);if(!it||!f)return;
-  try{const sp=splitAmong(faceParts(it,f),it,toInt(v),reqW);for(const x of faceParts(it,f)){if(!(x.req>0)&&!x.ff&&x.ag==null)continue;x.ff=sp[x.k]||0;await savePart(it,x,'sup');}}catch(e){fail(e);}
+  try{const sp=splitAmong(faceParts(it,f),it,toInt(v),reqW);for(const x of faceParts(it,f)){if(!(x.req>0)&&!x.ff&&x.ag==null)continue;x.ff=sp[x.k]||0;await savePart(it,x,'sup');}
+    const tot=agOf(it);if(tot!=null){const sa=splitAg(it,tot);for(const x of parts(it)){if(x.req>0||x.ag!=null){x.ag=sa[x.k]||0;await savePart(it,x,'sup');}}}}catch(e){fail(e);}
   render();}
 async function setComment(k,v){
   if(!EDIT())return;const it=itemOf(k);
