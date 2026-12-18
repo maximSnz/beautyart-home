@@ -534,6 +534,15 @@ function openShip(){
 function closeShip(){ document.getElementById('shipModal')?.classList.remove('on'); }
 const SHIP_H=['Наименование','Поставщик/Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','Комментарий фулфилмент','Объем, %','Артикул озон'];
 const SHIP_W=[44,14,18,16,9,7,22,10,24];
+// 18.12.2026: подсказка по загрузке паллет (норма 0,8–1,15) — как на карте паллет: «5 паллет по 0,92»
+function palHint(x){
+  if(!(x>1e-9)) return '';
+  const lo=Math.ceil(x/1.15-1e-9), hi=Math.floor(x/0.8+1e-9);
+  if(lo<=hi){ const n=Math.min(hi,Math.max(lo,Math.round(x))); return `${n} паллет по ${(x/n).toFixed(2).replace('.',',')}`; }
+  if(x<0.8) return 'менее одной паллеты';
+  const n=Math.floor(x), m=Math.ceil(x), rem=x-1.15*n, add=0.8*m-x;
+  return add<=rem ? `не в норме: ближе к ${m} паллетам` : `не в норме: ближе к ${n} паллетам`;
+}
 // 18.12.2026: файл отгрузки строится ExcelJS — проценты в формате % и цветное оформление (xlsx-community стили не пишет)
 function shipSheet(wb,name,rows){
   const ws=wb.addWorksheet(String(name).slice(0,31));
@@ -564,7 +573,8 @@ function shipSheet(wb,name,rows){
   });
   const tot=ws.addRow(['Итого','','','',sTr,sSht,'',sOb,'']); tot.font={bold:true};
   tot.getCell(5).alignment={horizontal:'right'}; tot.getCell(6).alignment={horizontal:'right'};
-  tot.getCell(8).numFmt='0.00%'; tot.getCell(8).alignment={horizontal:'right'};
+  const hint=palHint(sOb);
+  tot.getCell(8).numFmt=hint?`0.00%" (${hint})"`:'0.00%'; tot.getCell(8).alignment={horizontal:'right'};
   tot.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
   ws.properties.outlineProperties={summaryBelow:false,summaryRight:true};
   ws.views=[{state:'frozen',ySplit:2}];
