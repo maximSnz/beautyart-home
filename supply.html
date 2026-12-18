@@ -138,6 +138,7 @@
       <div class="wlbl" id="wlbl"></div>
       <button class="wbtn" onclick="shiftWeek(7)" title="Следующая неделя"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 1.5 9 6l-5.5 4.5z" fill="currentColor"/></svg></button>
       <button class="wbtn" id="shipBtn" onclick="openShip()" title="Файл отгрузки (по юрлицу) — на стадии «Закрыта»"><span class="gi">📥</span></button>
+      <button class="wbtn" id="rcptBtn" onclick="openRcpt()" title="Файлы приёмки (по юрлицу, лист — поставщик) — на стадии «Закрыта»"><span class="gi">📦</span></button>
       <button class="wbtn" id="buyBtn" onclick="openBuy()" title="Разовая переноска: «Согласовано» = «К закупке» за выбранную неделю (перезаписывает)"><span class="gi">⇄</span></button>
       <span class="mute" id="msg"></span>
       <span class="mute" id="wnote"></span>
@@ -165,6 +166,15 @@
     <div class="sbody">
       <div id="shipText"></div>
       <div class="sact"><button class="btn2" onclick="closeShip()">Отмена</button><span style="flex:1"></span><button class="btn2" onclick="exportShip('ooo')">Ozon ООО</button><button class="btn2" onclick="exportShip('wb')">WB</button><button class="btn2" onclick="exportShip('ip')">Ozon ИП</button></div>
+    </div>
+  </div>
+</div>
+<div class="smodal" id="rcptModal" onclick="if(event.target===this)closeRcpt()">
+  <div class="spanel" role="dialog" aria-label="Файлы приёмки" style="width:min(520px,100%)">
+    <div class="shead"><div><div class="stitle">📦 Файлы приёмки</div><div class="ssub" id="rcptSub"></div></div><button class="sx" onclick="closeRcpt()" title="Закрыть (Esc)">✕</button></div>
+    <div class="sbody">
+      <div id="rcptText"></div>
+      <div class="sact"><button class="btn2" onclick="closeRcpt()">Отмена</button><span style="flex:1"></span><button class="btn2" onclick="exportReceipt('ooo')">Ozon ООО</button><button class="btn2" onclick="exportReceipt('ip')">ИП (Ozon ИП + WB)</button></div>
     </div>
   </div>
 </div>
@@ -392,6 +402,7 @@ function render(){
   document.getElementById('actions').innerHTML='';   // «Согласовано» — в меню стадии «Закупщик» (18.12.2026)
   renderSteps();
   document.getElementById('shipBtn').disabled=!FACT_ED();
+  document.getElementById('rcptBtn').disabled=!FACT_ED();
   document.getElementById('meta').textContent=`Товаров в заявках: ${ITEMS.length} · единица — короба Ozon (только WB — короба WB)`;
   const v=shown(),tb=S(v,buyOf),ta=S(v.filter(it=>agOf(it)!=null),agOf);
   document.getElementById('cards').innerHTML=[
@@ -473,7 +484,7 @@ async function finGo(){ closeFin(); if(!FACT_ED()) return;
   try{ for(const p of PL){ const w=WEEKS[p.k][WEEK]||{}, nb={...(w.demand_boost||{}),'closed|done':true}; await patchWeek(p,{demand_boost:nb}); if(WEEKS[p.k][WEEK])WEEKS[p.k][WEEK].demand_boost=nb; } }catch(e){fail(e);return;}
   await loadBase();await loadWeek(); }
 document.addEventListener('click',e=>{if(!(e.target instanceof Element)||!e.target.closest('.stepswrap'))stepPopClose();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!BUSY){stepPopClose();closeBuy();closeShip();closeFin();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!BUSY){stepPopClose();closeBuy();closeShip();closeFin();closeRcpt();}});
 function renderSteps(){
   const fin=FINAL_DONE(), st=stageOf(), stIdx=fin?STAGES.length:(st?STAGES.findIndex(s=>s[0]===st):-1);
   const menuOf=i=>(i===1&&(EDIT()||annaDone()))?'Меню стадии':(i===3&&FACT_ED()&&!fin)?'Меню: завершить этап':'';
@@ -532,6 +543,15 @@ function openShip(){
   m.classList.add('on');
 }
 function closeShip(){ document.getElementById('shipModal')?.classList.remove('on'); }
+// 18.12.2026: файлы приёмки (по юрлицу, лист — поставщик) — та же стилистика, что у отгрузки
+function openRcpt(){
+  if(!FACT_ED()) return;
+  const m=document.getElementById('rcptModal'); if(!m) return;
+  document.getElementById('rcptSub').textContent=`Неделя ${ddmm(WEEK)}–${ddmm(addD(WEEK,6))} · заявки закрыты`;
+  document.getElementById('rcptText').innerHTML='<div class="note" style="font-size:.95em;color:#1C0D2E">По каждому юрлицу — отдельный файл: лист на поставщика, только то, что едет. ИП — Ozon ИП и WB вместе (товар на ФФ один).</div>';
+  m.classList.add('on');
+}
+function closeRcpt(){ document.getElementById('rcptModal')?.classList.remove('on'); }
 const SHIP_H=['Наименование','Поставщик/Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','Комментарий фулфилмент','Объем, %','Артикул озон'];
 const SHIP_W=[44,16,18,16,9,7,20,17,26];
 // 18.12.2026: набор колонок файла отгрузки WB — как в образце (07.12): есть «ШК Короба (Если тип поставки: короб)», нет «Артикул озон»
@@ -649,6 +669,58 @@ async function exportShip(kind){
       shipSheet(wb,cl,a);
     });
     await shipSave(wb,`Отгрузка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
+  }catch(e){ fail(e); }
+}
+// ===== файл приёмки (18.12.2026): лист на поставщика, та же стилистика, только то, что едет =====
+const RCPT_H=['ШК Коробов производителя','ШК на упаковке','Наименование из счета поступления','Количество коробов','количество коробов факт','Примечание ФФ'];
+const RCPT_W=[24,22,64,16,16,26];
+function rcptSheet(wb,sup,rows){
+  const ws=wb.addWorksheet(String(sup).slice(0,31));
+  ws.columns=RCPT_W.map(w=>({width:w}));
+  const t=ws.addRow([`${sup}  ${ddmm(WEEK)}–${ddmm(addD(WEEK,6))}`]); t.height=22; t.font={bold:true,size:12,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle',wrapText:true};
+  ws.mergeCells(t.number,1,t.number,RCPT_H.length);
+  for(let i=1;i<=RCPT_H.length;i++) t.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF544273'}};
+  const h=ws.addRow(RCPT_H); h.height=30; h.font={bold:true,color:{argb:'FF1C0D2E'}};
+  h.eachCell(c=>{ c.alignment={wrapText:true,vertical:'middle',horizontal:'center'}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0EAF6'}}; c.border={bottom:{style:'thin',color:{argb:'FF9C8FB5'}}}; });
+  rows.slice().sort((a,b)=>String(a[1]||'').localeCompare(String(b[1]||''))).forEach((r,i)=>{ const row=ws.addRow(r);
+    row.eachCell(c=>{ c.alignment={wrapText:true,vertical:'top'}; if(i%2) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F9FB'}}; });
+    row.getCell(1).numFmt='@'; row.getCell(2).numFmt='@'; row.getCell(4).alignment={horizontal:'right',vertical:'top'}; });
+  ws.views=[{state:'frozen',ySplit:2}];
+  return ws;
+}
+async function exportReceipt(kind){
+  closeRcpt();
+  const err=document.getElementById('err'); err.textContent='';
+  if(!window.ExcelJS){ err.textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
+  const wb=new ExcelJS.Workbook();
+  try{
+    const agg={};   // ключ — ШК упаковки (товар на ФФ один): строки Ozon и WB складываются
+    const add=(key,bc,name,sup,box,n)=>{ if(!(n>0))return; const a=agg[key]=agg[key]||{bc:bc||'',name:name||'',sup:sup||'—',box:box||'',n:0}; a.n+=n; if(!a.box&&box)a.box=box; };
+    if(kind==='ip'||kind==='ooo'){
+      const [lines,prod]=await Promise.all([
+        getAll(kind,`purchase_lines?select=product_id,distributed_boxes&week=eq.${WEEK}&order=product_id`),
+        getAll(kind,`products?select=product_id,offer_id,name,supplier,barcode,box_barcode&order=product_id`)]);
+      const P={};prod.forEach(p=>P[p.product_id]=p);
+      lines.forEach(l=>{ const p=P[l.product_id]||{}, bc=String(p.barcode||'').trim();
+        add(bc||('o:'+l.product_id),bc,p.name||p.offer_id||'',p.supplier||'—',String(p.box_barcode||''),Number(l.distributed_boxes)||0); });
+    }
+    if(kind==='ip'){
+      const [dist,wp,ozI,ozO]=await Promise.all([
+        getAll('ip',`wb_purchase_dist?select=chrt_id,boxes&week=eq.${WEEK}&order=chrt_id`),
+        getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,supplier,barcode,barcodes&order=chrt_id'),
+        getAll('ip','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[]),
+        getAll('ooo','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[])]);
+      const P={};wp.forEach(p=>P[p.chrt_id]=p);
+      const AR={},BX={};[...ozI,...ozO].forEach(p=>{ if(!p.box_barcode)return; const k=norm(p.offer_id); if(k&&!AR[k])AR[k]=p.box_barcode; if(p.barcode){const b=String(p.barcode).trim(); if(!BX[b])BX[b]=p.box_barcode;} });
+      const boxOf=p=>{ const a=norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'')); return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
+      dist.forEach(d=>{ const p=P[d.chrt_id]||{}, bc=String(p.barcode||'').trim();
+        add(bc||('w:'+d.chrt_id),bc,p.title||'',p.supplier||'—',boxOf(p),Number(d.boxes)||0); });
+    }
+    const rows=Object.values(agg);
+    if(!rows.length){ err.textContent='Приёмка: нечего выгружать (нет распределённых коробов).'; return; }
+    const bySup=new Map(); rows.forEach(r=>{ if(!bySup.has(r.sup))bySup.set(r.sup,[]); bySup.get(r.sup).push([r.box,r.bc,r.name,r.n,'','']); });
+    [...bySup.keys()].sort((a,b)=>a.localeCompare(b,'ru')).forEach(sup=>rcptSheet(wb,sup,bySup.get(sup)));
+    await shipSave(wb,`Приёмка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
   }catch(e){ fail(e); }
 }
 // блокирующее окно на время записи (18.12.2026): во время записи нельзя случайно закрыть/обновить страницу или щёлкнуть мимо
