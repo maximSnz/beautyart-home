@@ -599,32 +599,36 @@ async function exportShip(kind){
   const wb=new ExcelJS.Workbook();
   try{
     if(kind==='wb'){
-      const [dist,lines,wp]=await Promise.all([
+      const [dist,lines,wp,cm]=await Promise.all([
         getAll('ip',`wb_purchase_dist?select=chrt_id,sc,boxes&week=eq.${WEEK}&order=chrt_id,sc`),
         getAll('ip',`wb_purchase_lines?select=chrt_id,box_qty&week=eq.${WEEK}&order=chrt_id`),
-        getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,supplier,barcode,box_qty,boxes_per_pallet&order=chrt_id')]);
+        getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,supplier,barcode,box_qty,boxes_per_pallet&order=chrt_id'),
+        getAll('ip',`wb_purchase_supply?select=chrt_id,comment&week=eq.${WEEK}&order=chrt_id`).catch(()=>[])]);
       const L={};lines.forEach(l=>L[l.chrt_id]=l); const P={};wp.forEach(p=>P[p.chrt_id]=p);
+      const C={};cm.forEach(c=>C[c.chrt_id]=c.comment||'');   // 18.12.2026: комментарий товара → в столбец «Комментарий фулфилмент»
       const by={};
       dist.forEach(d=>{ const b=Number(d.boxes)||0; if(b<=0)return; (by[d.sc]=by[d.sc]||[]).push({...d,b}); });
       Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([sc,rows])=>{
         const a=rows.sort((x,y)=>String(P[x.chrt_id]?.vendor_code||'').localeCompare(String(P[y.chrt_id]?.vendor_code||''))).map(d=>{
           const p=P[d.chrt_id]||{}, l=L[d.chrt_id]||{}, art=String(p.vendor_code||p.chrt_id)+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'');
-          return [p.title||art,p.supplier||'—',String(p.barcode||''),'', d.b, d.b*(Number(l.box_qty)||0), '', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):''), art]; });
+          return [p.title||art,p.supplier||'—',String(p.barcode||''),'', d.b, d.b*(Number(l.box_qty)||0), C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):''), art]; });
         shipSheet(wb,sc,a);
       });
       await shipSave(wb,`Отгрузка_WB_${WEEK}.xlsx`,err); return;
     }
     const base=kind;
-    const [lines,prod]=await Promise.all([
+    const [lines,prod,cm]=await Promise.all([
       getAll(base,`purchase_lines?select=product_id,cluster,distributed_boxes,box_qty&week=eq.${WEEK}&order=product_id,cluster`),
-      getAll(base,`products?select=product_id,offer_id,name,supplier,barcode,box_barcode,boxes_per_pallet&order=product_id`)]);
+      getAll(base,`products?select=product_id,offer_id,name,supplier,barcode,box_barcode,boxes_per_pallet&order=product_id`),
+      getAll(base,`purchase_supply?select=product_id,comment&week=eq.${WEEK}&order=product_id`).catch(()=>[])]);
     const P={};prod.forEach(p=>P[p.product_id]=p);
+    const C={};cm.forEach(c=>C[c.product_id]=c.comment||'');   // 18.12.2026: комментарий товара → в столбец «Комментарий фулфилмент»
     const by={};
     lines.forEach(l=>{ const b=Number(l.distributed_boxes)||0; if(b<=0)return; (by[l.cluster]=by[l.cluster]||[]).push({...l,b}); });
     Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([cl,rows])=>{
       const a=rows.sort((x,y)=>String(P[x.product_id]?.offer_id||'').localeCompare(String(P[y.product_id]?.offer_id||''))).map(l=>{
         const p=P[l.product_id]||{};
-        return [p.name||p.offer_id||'',p.supplier||'—',String(p.barcode||''),String(p.box_barcode||''),l.b,l.b*(Number(l.box_qty)||0),'',(Number(p.boxes_per_pallet)>0?l.b/Number(p.boxes_per_pallet):''),p.offer_id||'']; });
+        return [p.name||p.offer_id||'',p.supplier||'—',String(p.barcode||''),String(p.box_barcode||''),l.b,l.b*(Number(l.box_qty)||0),C[l.product_id]||'',(Number(p.boxes_per_pallet)>0?l.b/Number(p.boxes_per_pallet):''),p.offer_id||'']; });
       shipSheet(wb,cl,a);
     });
     await shipSave(wb,`Отгрузка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
