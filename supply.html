@@ -599,19 +599,28 @@ async function exportShip(kind){
   const wb=new ExcelJS.Workbook();
   try{
     if(kind==='wb'){
-      const [dist,lines,wp,cm]=await Promise.all([
+      const [dist,lines,wp,cm,ozI,ozO]=await Promise.all([
         getAll('ip',`wb_purchase_dist?select=chrt_id,sc,boxes&week=eq.${WEEK}&order=chrt_id,sc`),
         getAll('ip',`wb_purchase_lines?select=chrt_id,box_qty&week=eq.${WEEK}&order=chrt_id`),
-        getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,supplier,barcode,box_qty,boxes_per_pallet&order=chrt_id'),
-        getAll('ip',`wb_purchase_supply?select=chrt_id,comment&week=eq.${WEEK}&order=chrt_id`).catch(()=>[])]);
+        getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,supplier,barcode,barcodes,box_qty,boxes_per_pallet&order=chrt_id'),
+        getAll('ip',`wb_purchase_supply?select=chrt_id,comment&week=eq.${WEEK}&order=chrt_id`).catch(()=>[]),
+        getAll('ip','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[]),
+        getAll('ooo','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[])]);
       const L={};lines.forEach(l=>L[l.chrt_id]=l); const P={};wp.forEach(p=>P[p.chrt_id]=p);
       const C={};cm.forEach(c=>C[c.chrt_id]=c.comment||'');   // 18.12.2026: комментарий товара → в столбец «Комментарий фулфилмент»
+      // 18.12.2026: «шк короб» для WB берём из базы Ozon (товар тот же): сперва по артикулу (надёжно),
+      // запасной путь — по точному штрихкоду (у БИНОВИ raw-штрихкоды пересекаются между товарами — по ним нельзя)
+      const AR={},BX={};[...ozI,...ozO].forEach(p=>{ if(!p.box_barcode)return;
+        const k=norm(p.offer_id); if(k&&!AR[k])AR[k]=p.box_barcode;
+        if(p.barcode){const b=String(p.barcode).trim(); if(!BX[b])BX[b]=p.box_barcode;} });
+      const boxOf=p=>{ const a=norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:''));
+        return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
       const by={};
       dist.forEach(d=>{ const b=Number(d.boxes)||0; if(b<=0)return; (by[d.sc]=by[d.sc]||[]).push({...d,b}); });
       Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([sc,rows])=>{
         const a=rows.sort((x,y)=>String(P[x.chrt_id]?.vendor_code||'').localeCompare(String(P[y.chrt_id]?.vendor_code||''))).map(d=>{
           const p=P[d.chrt_id]||{}, l=L[d.chrt_id]||{}, art=String(p.vendor_code||p.chrt_id)+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'');
-          return [p.title||art,p.supplier||'—',String(p.barcode||''),'', d.b, d.b*(Number(l.box_qty)||0), C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):''), art]; });
+          return [p.title||art,p.supplier||'—',String(p.barcode||''),boxOf(p), d.b, d.b*(Number(l.box_qty)||0), C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):''), art]; });
         shipSheet(wb,sc,a);
       });
       await shipSave(wb,`Отгрузка_WB_${WEEK}.xlsx`,err); return;
