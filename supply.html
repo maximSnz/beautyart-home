@@ -107,9 +107,10 @@
     <div class="sec">Поставщики — щелчок скачивает Excel</div>
     <div class="cards" id="sup"></div>
     <div class="sec">Согласование с поставщиком</div>
-    <div class="note">Всё — в коробах Ozon (у товара только для WB — в коробах WB). «На ФФ» и «Согласовано» вводятся одним числом на товар и делятся между площадками
-      пропорционально заявленному — целыми коробами каждой площадки (у WB свой «в коробе»); щелчок по строке — деление по площадкам, его можно поправить.
-      «Факт» — после закрытия всех трёх недель, делится пропорционально согласованному. Распределение по кластерам Ozon и СЦ WB — на страницах заявок площадок.</div>
+    <div class="note">Всё — в коробах Ozon (у товара только для WB — в коробах WB). «Согласовано» вводится одним числом на товар и делится между площадками
+      пропорционально заявленному — целыми коробами каждой площадки (у WB свой «в коробе»). «На ФФ» вводится по юрлицу: отдельно на ИП (Ozon ИП + WB)
+      и на ООО (в раскрытии товара, общее число не вводится). «Факт» — после закрытия всех трёх недель, вводится тоже по юрлицу, по умолчанию —
+      согласованное. Распределение по кластерам Ozon и СЦ WB — на страницах заявок площадок.</div>
     <div class="toolbar"><input id="q" placeholder="Поиск по артикулу / названию / поставщику" oninput="render()"></div>
     <div class="scroll"><table id="t" class="pt"></table></div>
   </div>
@@ -120,9 +121,11 @@
 // Сводная заявка поставщику — Ozon ИП + Ozon ООО + WB (16.11.2026, решения владельца; purchasing.md, «Сводная заявка поставщику»; ROADMAP, этап 1, шаг 6 плана WB).
 // Рабочее место закупщика: заявки недели трёх площадок (purchase_* ИП, purchase_* ООО, wb_purchase_* ИП) — одна строка на товар у поставщика.
 // Склейка: Ozon ИП ↔ ООО — по артикулу; WB ↔ Ozon — по штрихкоду, иначе по артикулу («артикул продавца-размер», М/Х/С кириллицей = латиница).
-// Единица — короба Ozon (у товара только для WB — короба WB); WB переводится через штуки. ФФ и «Согласовано» — одно число на товар, делятся
-// пропорционально заявленному (штуки), целыми коробами каждой площадки; пишутся в таблицы закупщика площадок (purchase_supply ИП / ООО,
-// wb_purchase_supply). Ввод — только когда все три недели у закупщика; «Согласовано» переводит все три недели в «Распределение» сразу и делает
+// Единица — короба Ozon (у товара только для WB — короба WB); WB переводится через штуки. «Согласовано» — одно число на товар, делится
+// пропорционально заявленному (штуки), целыми коробами каждой площадки. «На ФФ» и «Факт» — по юрлицу: ИП (Ozon ИП + WB вместе — товар на ФФ общий)
+// и ООО, вводятся в раскрытии товара (18.12.2026, решение владельца); внутри юрлица делятся между площадками (ФФ — по заявленному, Факт — по
+// согласованному) и пишутся в таблицы закупщика площадок (purchase_supply ИП / ООО, wb_purchase_supply). Ввод — только когда все три недели у
+// закупщика (Факт — когда все три закрыты); «Согласовано» переводит все три недели в «Распределение» сразу и делает
 // раскладку как страницы площадок: Ozon — по кластерам пропорционально заявленному (копия distribute из purchase.html), WB — по СЦ по долям
 // спроса округов за 28 дн (копия scShares / splitBoxes из wb-purchase.html). Правка этих правил — здесь и на страницах площадок вместе.
 const BASES={ip:{url:'https://jvoofakrkhzoblhhuyvr.supabase.co',anon:'sb_publishable_IA4ReUU9xTL7hb_sbsHaFA_LPATJazE'},
@@ -239,6 +242,10 @@ async function loadWeek(){
 // ===== расчёт строки (в единицах товара — короба Ozon / WB) =====
 const U=(it,x,n)=>x.box>0?n*x.box/it.unit:n;   // n коробов площадки → короба товара
 const parts=it=>PL.map(p=>it.parts[p.k]).filter(Boolean);
+// юрлица: ИП — Ozon ИП и WB вместе (товар на ФФ общий), ООО — Ozon ООО (18.12.2026, решение владельца)
+const FACES=[{k:'ip',name:'ИП',ks:['ip','wb']},{k:'ooo',name:'ООО',ks:['ooo']}];
+const faceOf=k=>FACES.find(f=>f.k===k);
+const faceParts=(it,f)=>f.ks.map(k=>it.parts[k]).filter(Boolean);
 const reqOf=it=>S(parts(it),x=>U(it,x,x.req));
 const ffOf=it=>S(parts(it),x=>U(it,x,x.ff));
 const agOf=it=>parts(it).some(x=>x.ag!=null)?S(parts(it),x=>U(it,x,x.ag||0)):null;
@@ -247,22 +254,31 @@ const debtOf=it=>S(parts(it),x=>U(it,x,x.debt));
 const shipOf=it=>(agOf(it)??buyOf(it))+debtOf(it);
 const factPart=x=>x.fact??x.ag;
 const factOf=it=>parts(it).some(x=>x.ag!=null)?S(parts(it),x=>U(it,x,factPart(x)||0)):null;
+// по юрлицу (ФФ и Факт вводятся на ИП и ООО отдельно, 18.12.2026)
+const faceReq=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.req));
+const faceFf=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.ff));
+const faceAg=(it,f)=>{const ps=faceParts(it,f);return ps.some(x=>x.ag!=null)?S(ps,x=>U(it,x,x.ag||0)):null;};
+const faceBuy=(it,f)=>Math.max(faceReq(it,f)-faceFf(it,f),0);
+const faceDebt=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.debt));
+const faceShip=(it,f)=>(faceAg(it,f)??faceBuy(it,f))+faceDebt(it,f);
+const faceFact=(it,f)=>{const ps=faceParts(it,f);return ps.some(x=>x.ag!=null)?S(ps,x=>U(it,x,factPart(x)||0)):null;};
 const pcs=(it,n)=>n*it.unit;
 const r1=x=>Math.round(x*10)/10;
-// деление числа коробов товара между площадками пропорционально весу (штуки), целыми коробами каждой площадки.
+// деление числа коробов товара между данными площадками пропорционально весу (штуки), целыми коробами каждой площадки.
 // Площадок не больше трёх — перебираем «вниз / вверх» у каждой: сумма штук ближе всего к цели, при равенстве — ближе к пропорции.
 // Одинаковые короба — то же, что «вниз и по наибольшей дробной части» (как распределение по кластерам).
-function splitParts(it,tot,w){
-  const ps=parts(it).filter(x=>w(x)>0),out={};parts(it).forEach(x=>out[x.k]=0);
-  const W=S(ps,w);if(!tot||!W)return out;
+function splitAmong(ps,it,tot,w){
+  const a0=ps.filter(x=>w(x)>0),out={};ps.forEach(x=>out[x.k]=0);
+  const W=S(a0,w);if(!tot||!W)return out;
   const T=tot*it.unit;
-  const a=ps.map(x=>{const b=x.box>0?x.box:it.unit,v=T*w(x)/W/b;return {x,b,v,f:Math.floor(v+1e-9)};});
+  const a=a0.map(x=>{const b=x.box>0?x.box:it.unit,v=T*w(x)/W/b;return {x,b,v,f:Math.floor(v+1e-9)};});
   let best=null;
   for(let m=0;m<1<<a.length;m++){
     const n=a.map((p,i)=>p.f+((m>>i)&1)),sum=S(a.map((p,i)=>({s:n[i]*p.b})),z=>z.s);
     const sc=[Math.abs(sum-T),S(a.map((p,i)=>({d:Math.abs(n[i]-p.v)})),z=>z.d)];
     if(!best||sc[0]<best.sc[0]-1e-9||(Math.abs(sc[0]-best.sc[0])<1e-9&&sc[1]<best.sc[1]-1e-9))best={n,sc};}
   a.forEach((p,i)=>out[p.x.k]=best.n[i]);return out;}
+function splitParts(it,tot,w){return splitAmong(parts(it),it,tot,w);}
 const reqW=x=>x.req*(x.box>0?x.box:1);
 
 // ===== отрисовка =====
@@ -312,23 +328,25 @@ function render(){
       const id=esc(it.key),cm=parts(it).map(x=>x.comment).filter(Boolean)[0]||'';
       h+=`<tr class="prow" onclick="toggle('${id}')"><td><b>${esc(it.art)}</b>${it.onlyWb?'<span class="tag">только WB</span>':''}<div class="pname">${esc(it.name)}</div>${it.noBox.length?`<div class="bad" style="font-size:.8em">нет «в коробе»: ${it.noBox.join(', ')}</div>`:''}</td>
         <td class="n sep">${pc('ip')}</td><td class="n">${pc('ooo')}</td><td class="n">${pc('wb')}</td><td class="n"><b>${nf.format(r1(reqOf(it)))}</b></td>
-        <td class="n sep" onclick="event.stopPropagation()">${ed&&reqOf(it)>0?`<input class="num" type="number" min="0" step="1" value="${r1(ffOf(it))}" onchange="setTotal('${id}','ff',this.value)">`:nf.format(r1(ffOf(it)))}</td>
+        <td class="n sep" title="ФФ вводится в раскрытии товара — отдельно на ИП и ООО">${nf.format(r1(ffOf(it)))}</td>
         <td class="n"><b>${nf.format(r1(b))}</b></td><td class="n mute">${nf.format(Math.round(pcs(it,b)))}</td>
-        <td class="n" onclick="event.stopPropagation()">${ed&&reqOf(it)>0?`<input class="num" type="number" min="0" step="1" value="${ag==null?'':r1(ag)}" placeholder="—" onchange="setTotal('${id}','ag',this.value)">`:(ag==null?'—':nf.format(r1(ag)))}</td>
+        <td class="n" onclick="event.stopPropagation()">${ed&&reqOf(it)>0?`<input class="num" type="number" min="0" step="1" value="${ag==null?'':r1(ag)}" placeholder="—" onchange="setTotal('${id}',this.value)">`:(ag==null?'—':nf.format(r1(ag)))}</td>
         <td class="n">${ag!=null&&b?Math.round(ag/b*100)+'%':'—'}</td>
         <td class="n sep ${d>0?'warn':d<0?'bad':'mute'}">${d?sgn(r1(d)):'—'}</td><td class="n"><b>${nf.format(r1(shipOf(it)))}</b></td>
-        <td class="n" onclick="event.stopPropagation()">${fe&&ag!=null?`<input class="num" type="number" min="0" step="1" value="${r1(f)}" onchange="setFact('${id}',this.value)">${parts(it).some(x=>x.fact!=null)?'<div class="mute" style="font-size:.75em">✎ факт</div>':''}`:(f==null?'<span class="mute">—</span>':nf.format(r1(f)))}</td>
+        <td class="n" title="Факт вводится в раскрытии товара — отдельно на ИП и ООО">${f==null?'<span class="mute">—</span>':nf.format(r1(f))}</td>
         <td class="n sep">${it.unit}${it.onlyWb?' <span class="mute">WB</span>':''}</td>
         <td class="sep" onclick="event.stopPropagation()">${ed&&reqOf(it)>0?`<input value="${esc(cm)}" onchange="setComment('${id}',this.value)">`:esc(cm)}</td></tr>`;
-      if(OPEN.has(it.key))parts(it).forEach(x=>{const p=PL.find(z=>z.k===x.k),sid=`'${id}','${x.k}'`;
-        h+=`<tr class="sub"><td style="padding-left:18px">${p.name} · ${esc(x.art)}</td>
-          <td colspan="4" class="n sep">${x.req} кор. × ${x.box||'?'} шт = ${nf.format(x.req*(x.box||0))} шт</td>
-          <td class="n sep">${ed&&x.req>0?`<input class="num" type="number" min="0" step="1" value="${x.ff}" onchange="setPart(${sid},'ff',this.value)">`:x.ff}</td>
-          <td class="n">${Math.max(x.req-x.ff,0)}</td><td class="n mute">${nf.format(Math.max(x.req-x.ff,0)*(x.box||0))}</td>
-          <td class="n">${ed&&x.req>0?`<input class="num" type="number" min="0" step="1" value="${x.ag??''}" placeholder="—" onchange="setPart(${sid},'ag',this.value)">`:(x.ag??'—')}</td><td></td>
-          <td class="n sep">${x.debt?sgn(x.debt):'—'}</td><td class="n">${(x.ag??Math.max(x.req-x.ff,0))+x.debt}</td>
-          <td class="n">${fe&&x.ag!=null?`<input class="num" type="number" min="0" step="1" value="${factPart(x)}" onchange="setPart(${sid},'fact',this.value)">`:(x.ag==null?'—':factPart(x))}</td>
-          <td class="n sep">${x.box||'—'}</td><td class="sep mute">в коробах площадки</td></tr>`;});
+      if(OPEN.has(it.key))FACES.forEach(f=>{const ps=faceParts(it,f),sid=`'${id}','${f.k}'`;
+        const rq=faceReq(it,f),ffv=faceFf(it,f),fag=faceAg(it,f),fb=faceBuy(it,f),fsh=faceShip(it,f),fd=faceDebt(it,f),ffct=faceFact(it,f);
+        const lbl=f.name+(ps.length?' · '+ps.map(x=>PL.find(z=>z.k===x.k).name+' '+esc(x.art)).join(' + '):' · —');
+        h+=`<tr class="sub"><td style="padding-left:18px">${lbl}</td>
+          <td colspan="4" class="n sep">${ps.length?`${nf.format(r1(rq))} кор. = ${nf.format(Math.round(pcs(it,rq)))} шт`:'—'}</td>
+          <td class="n sep">${!ps.length?'<span class="mute">—</span>':ed&&rq>0?`<input class="num" type="number" min="0" step="1" value="${r1(ffv)}" onchange="setFaceFF(${sid},this.value)">`:nf.format(r1(ffv))}</td>
+          <td class="n">${ps.length?nf.format(r1(fb)):'<span class="mute">—</span>'}</td><td class="n mute">${ps.length?nf.format(Math.round(pcs(it,fb))):'—'}</td>
+          <td class="n">${fag==null?'—':nf.format(r1(fag))}</td><td class="n">${fag!=null&&fb?Math.round(fag/fb*100)+'%':'—'}</td>
+          <td class="n sep ${fd>0?'warn':fd<0?'bad':'mute'}">${fd?sgn(r1(fd)):'—'}</td><td class="n"><b>${ps.length?nf.format(r1(fsh)):'—'}</b></td>
+          <td class="n">${!ps.length?'<span class="mute">—</span>':fe&&fag!=null?`<input class="num" type="number" min="0" step="1" value="${r1(ffct)}" onchange="setFaceFact(${sid},this.value)">`:ffct==null?'<span class="mute">—</span>':nf.format(r1(ffct))}</td>
+          <td class="n sep">${ps.length?ps.map(x=>x.box>0?x.box:'—').join(' / '):'—'}</td><td class="sep mute">в коробах площадки</td></tr>`;});
     });
   });
   document.getElementById('t').innerHTML=h+'</tbody>';
@@ -345,30 +363,30 @@ async function savePart(it,x,f){
   else Object.assign(row,{ff_boxes:x.ff,agreed_boxes:x.ag,comment:x.comment||null,updated_at:now});
   await upsert(p.base,p.wb?'wb_purchase_supply':'purchase_supply',[row],p.wb?'week,chrt_id':'week,product_id');}
 const itemOf=k=>ITEMS.find(it=>it.key===k);
-async function setTotal(k,f,v){
+async function setTotal(k,v){
   if(!EDIT())return;const it=itemOf(k);if(!it)return;
   try{
-    if(f==='ag'&&String(v).trim()===''){for(const x of parts(it)){if(x.req>0||x.ag!=null){x.ag=null;await savePart(it,x,'sup');}}}
-    else{const sp=splitParts(it,toInt(v),reqW);for(const x of parts(it)){if(!(x.req>0)&&!x[f])continue;x[f]=sp[x.k]||0;await savePart(it,x,'sup');}}
+    if(String(v).trim()===''){for(const x of parts(it)){if(x.req>0||x.ag!=null){x.ag=null;await savePart(it,x,'sup');}}}
+    else{const sp=splitParts(it,toInt(v),reqW);for(const x of parts(it)){if(!(x.req>0)&&x.ag==null)continue;x.ag=sp[x.k]||0;await savePart(it,x,'sup');}}
   }catch(e){fail(e);}
   render();}
-async function setPart(k,pk,f,v){
-  const it=itemOf(k),x=it&&it.parts[pk];if(!x)return;
-  try{
-    if(f==='fact'){if(!FACT_ED())return;const n=String(v).trim()===''?null:toInt(v);x.fact=n===x.ag?null:n;await savePart(it,x,'fact');}
-    else{if(!EDIT())return;x[f]=f==='ag'&&String(v).trim()===''?null:toInt(v);await savePart(it,x,'sup');}
-  }catch(e){fail(e);}
+// «На ФФ» — одно число на юрлицо (ИП включает WB / ООО); внутри юрлица делится пропорционально заявленному (18.12.2026, решение владельца)
+async function setFaceFF(k,fk,v){
+  if(!EDIT())return;const it=itemOf(k),f=faceOf(fk);if(!it||!f)return;
+  try{const sp=splitAmong(faceParts(it,f),it,toInt(v),reqW);for(const x of faceParts(it,f)){if(!(x.req>0)&&!x.ff&&x.ag==null)continue;x.ff=sp[x.k]||0;await savePart(it,x,'sup');}}catch(e){fail(e);}
   render();}
 async function setComment(k,v){
   if(!EDIT())return;const it=itemOf(k);
   try{for(const x of parts(it)){if(!(x.req>0)&&!x.comment)continue;x.comment=v;await savePart(it,x,'sup');}}catch(e){fail(e);}
   render();}
-// факт — одно число на товар, делится пропорционально согласованному; равный согласованному не хранится (null), как на страницах площадок
-async function setFact(k,v){
-  if(!FACT_ED())return;const it=itemOf(k);
+// факт — по юрлицу, по умолчанию — согласованное; внутри ИП делится пропорционально согласованному; равный согласованному не хранится (null)
+async function setFaceFact(k,fk,v){
+  if(!FACT_ED())return;const it=itemOf(k),f=faceOf(fk);if(!it||!f)return;
+  const ps=faceParts(it,f).filter(x=>x.ag!=null);if(!ps.length)return;
   try{
-    const sp=String(v).trim()===''?null:splitParts(it,toInt(v),x=>(x.ag||0)*(x.box>0?x.box:1));
-    for(const x of parts(it)){if(x.ag==null)continue;const n=sp?(sp[x.k]||0):null;x.fact=n===x.ag?null:n;await savePart(it,x,'fact');}
+    const n=String(v).trim()===''?null:toInt(v);
+    const sp=n==null?null:splitAmong(ps,it,n,x=>(x.ag||0)*(x.box>0?x.box:1));
+    for(const x of ps){const val=sp?(sp[x.k]||0):null;x.fact=val===x.ag?null:val;await savePart(it,x,'fact');}
   }catch(e){fail(e);}
   render();}
 
