@@ -316,20 +316,24 @@ const faceShip=(it,f)=>(faceAg(it,f)??faceBuy(it,f))+faceDebt(it,f);
 const faceFact=(it,f)=>{const ps=faceParts(it,f);return ps.some(x=>x.ag!=null)?S(ps,x=>U(it,x,factPart(x)||0)):null;};
 const pcs=(it,n)=>n*it.unit;
 const r1=x=>Math.round(x*10)/10;
-// деление числа коробов товара между данными площадками пропорционально весу (штуки), целыми коробами каждой площадки.
-// Площадок не больше трёх — перебираем «вниз / вверх» у каждой: сумма штук ближе всего к цели, при равенстве — ближе к пропорции.
+// деление числа коробов товара между площадками юрлица пропорционально весу (штуки), целыми коробами каждой площадки.
+// «Добирающая» площадка — с самой мелкой коробкой (её шаг в штуках минимален): она забирает остаток до цели,
+// остальные перебираем «вниз / вверх» от пропорции; сперва — сумма штук ближе к цели, при равенстве — ближе к пропорции (в штуках).
+// Так итог совпадает с введённым числом там, где это возможно целыми коробками (напр. Ozon ИП 1 шт vs WB 126 шт: 510 → 510).
 // Одинаковые короба — то же, что «вниз и по наибольшей дробной части» (как распределение по кластерам).
 function splitAmong(ps,it,tot,w){
   const a0=ps.filter(x=>w(x)>0),out={};ps.forEach(x=>out[x.k]=0);
   const W=S(a0,w);if(!tot||!W)return out;
   const T=tot*it.unit;
   const a=a0.map(x=>{const b=x.box>0?x.box:it.unit,v=T*w(x)/W/b;return {x,b,v,f:Math.floor(v+1e-9)};});
+  const fa=a.reduce((m,p)=>p.b<m.b?p:m,a[0]),oth=a.filter(p=>p!==fa);   // добирающая — самая мелкая коробка
   let best=null;
-  for(let m=0;m<1<<a.length;m++){
-    const n=a.map((p,i)=>p.f+((m>>i)&1)),sum=S(a.map((p,i)=>({s:n[i]*p.b})),z=>z.s);
-    const sc=[Math.abs(sum-T),S(a.map((p,i)=>({d:Math.abs(n[i]-p.v)})),z=>z.d)];
-    if(!best||sc[0]<best.sc[0]-1e-9||(Math.abs(sc[0]-best.sc[0])<1e-9&&sc[1]<best.sc[1]-1e-9))best={n,sc};}
-  a.forEach((p,i)=>out[p.x.k]=best.n[i]);return out;}
+  for(let m=0;m<1<<oth.length;m++){
+    const n=oth.map((p,i)=>p.f+((m>>i)&1)),sum=S(oth.map((p,i)=>({s:n[i]*p.b})),z=>z.s);
+    const nf=Math.max(0,Math.round((T-sum)/fa.b)),err=Math.abs(sum+nf*fa.b-T),
+      dev=S(oth.map((p,i)=>({d:Math.abs(n[i]*p.b-p.v*p.b)})),z=>z.d)+Math.abs(nf*fa.b-fa.v*fa.b);
+    if(!best||err<best.err-1e-9||(Math.abs(err-best.err)<1e-9&&dev<best.dev-1e-9))best={n,sum,err,dev};}
+  oth.forEach((p,i)=>out[p.x.k]=best.n[i]);out[fa.x.k]=Math.max(0,Math.round((T-best.sum)/fa.b));return out;}
 function splitParts(it,tot,w){return splitAmong(parts(it),it,tot,w);}
 const reqW=x=>x.req*(x.box>0?x.box:1);
 // вес «Согласовано» — «К закупке» = заявлено − ФФ (штуки), 18.12.2026; всё покрыто ФФ (сумма весов 0) — как раньше, по заявленному
