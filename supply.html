@@ -130,6 +130,7 @@
       <div class="wlbl" id="wlbl"></div>
       <button class="wbtn" onclick="shiftWeek(7)" title="Следующая неделя"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 1.5 9 6l-5.5 4.5z" fill="currentColor"/></svg></button>
       <button class="wbtn" id="buyBtn" onclick="openBuy()" title="Разовая переноска: «Согласовано» = «К закупке» за выбранную неделю (перезаписывает)"><span class="gi">⇄</span></button>
+      <span class="mute" id="msg"></span>
       <span class="mute" id="wnote"></span>
       <span style="flex:1"></span>
       <span id="actions"></span>
@@ -436,7 +437,7 @@ function renderSteps(){
     const cls=['step',i===stIdx?'on':i<stIdx?'done':'',i===1?'go':'',back?'back':''].filter(Boolean).join(' ');
     return `<div class="${cls}" data-i="${i}"${i===1?` onclick="stepMenu(1,this)"`:''} title="${esc(s[1])}">${i<stIdx?'✓ ':''}${esc(s[1])}${marks}</div>`;}).join('');
   if(STEP_I>=0)stepPopRender();}
-function shiftWeek(n){WEEK=addD(WEEK,n);OPEN.clear();loadWeek().catch(e=>document.getElementById('err').textContent='Ошибка: '+e.message);}
+function shiftWeek(n){WEEK=addD(WEEK,n);OPEN.clear();document.getElementById('msg').textContent='';loadWeek().catch(e=>document.getElementById('err').textContent='Ошибка: '+e.message);}
 function fail(e){document.getElementById('err').textContent='Не сохранилось: '+e.message;}
 
 // ===== запись в таблицы закупщика площадок (как setSup / setFact страниц площадок) =====
@@ -487,10 +488,16 @@ async function buyGo(){closeBuy();await copyBuyToAg();}
 async function copyBuyToAg(){
   const err=document.getElementById('err');err.textContent='';
   if(!ITEMS.length){err.textContent='Нет товаров за эту неделю.';return;}
-  let n=0;
-  try{for(const it of ITEMS)for(const x of parts(it)){const v=Math.max(x.req-(x.ff||0),0);if(x.ag===v&&x.ag!=null)continue;x.ag=v;await savePart(it,x,'sup');n++;}}catch(e){fail(e);return;}
+  const now=new Date().toISOString(),B={ip:[],ooo:[],wb:[]};let n=0;
+  ITEMS.forEach(it=>parts(it).forEach(x=>{const v=Math.max(x.req-(x.ff||0),0);if(x.ag===v&&x.ag!=null)return;n++;
+    B[x.k].push(x.k==='wb'?{week:WEEK,chrt_id:x.id,ff_boxes:x.ff,agreed_boxes:v,updated_at:now}:{week:WEEK,product_id:x.id,ff_boxes:x.ff,agreed_boxes:v,updated_at:now});}));
+  const errs=[];
+  const put=async(base,table,rows,conflict)=>{if(!rows.length)return;try{await upsert(base,table,rows,conflict);}catch(e){errs.push((base==='ooo'?'ООО':table==='wb_purchase_supply'?'WB':'ИП')+': '+e.message);}};
+  await put('ip','purchase_supply',B.ip,'week,product_id');
+  await put('ooo','purchase_supply',B.ooo,'week,product_id');
+  await put('ip','wb_purchase_supply',B.wb,'week,chrt_id');
   await loadWeek();
-  document.getElementById('err').textContent=`Перенесено строк: ${n} (неделя ${ddmm(WEEK)}).`;
+  document.getElementById('msg').innerHTML=errs.length?`<span class="bad">Перенос: строк ${n} — ИП ${B.ip.length}, ООО ${B.ooo.length}, WB ${B.wb.length}; ошибки: ${esc(errs.join('; '))} — нажмите ⇄ ещё раз</span>`:`<span class="ok">⇄ Перенос за ${ddmm(WEEK)}: строк ${n} — ИП ${B.ip.length}, ООО ${B.ooo.length}, WB ${B.wb.length}</span>`;
 }
 
 // ===== «Согласовано»: все три недели → «Распределение», раскладка как на страницах площадок =====
