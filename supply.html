@@ -534,6 +534,9 @@ function openShip(){
 function closeShip(){ document.getElementById('shipModal')?.classList.remove('on'); }
 const SHIP_H=['Наименование','Поставщик/Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','Комментарий фулфилмент','Объем, %','Артикул озон'];
 const SHIP_W=[44,16,18,16,9,7,20,17,26];
+// 18.12.2026: набор колонок файла отгрузки WB — как в образце (07.12): есть «ШК Короба (Если тип поставки: короб)», нет «Артикул озон»
+const SHIP_H_WB=['Наименование','Поставщик/ Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','ШК Короба (Если тип поставки: короб)','Комментарий фулфилмента','Объем, %'];
+const SHIP_W_WB=[44,16,18,16,9,7,24,20,17];
 // 18.12.2026: подсказка по загрузке паллет (норма 0,8–1,15) — как на карте паллет: «5 паллет по 0,92»
 function palHint(x){
   if(!(x>1e-9)) return '';
@@ -544,13 +547,16 @@ function palHint(x){
   return add<=rem ? `не в норме: ближе к ${m} паллетам` : `не в норме: ближе к ${n} паллетам`;
 }
 // 18.12.2026: файл отгрузки строится ExcelJS — проценты в формате % и цветное оформление (xlsx-community стили не пишет)
-function shipSheet(wb,name,rows){
+function shipSheet(wb,name,rows,H,W){
+  H=H||SHIP_H; W=W||SHIP_W;
   const ws=wb.addWorksheet(String(name).slice(0,31));
-  ws.columns=SHIP_W.map(w=>({width:w}));
+  ws.columns=W.map(w=>({width:w}));
+  const blank=()=>H.map(()=>'');
+  const iTr=H.indexOf('Тр короб'), iSht=H.indexOf('Шт'), iVol=H.findIndex(h=>String(h).indexOf('Объем')===0);
   const t=ws.addRow([String(name)]); t.height=22; t.font={bold:true,size:12,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle',wrapText:true};
-  ws.mergeCells(t.number,1,t.number,SHIP_H.length);
-  for(let i=1;i<=SHIP_H.length;i++) t.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF544273'}};
-  const h=ws.addRow(SHIP_H); h.height=30; h.font={bold:true,color:{argb:'FF1C0D2E'}};
+  ws.mergeCells(t.number,1,t.number,H.length);
+  for(let i=1;i<=H.length;i++) t.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF544273'}};
+  const h=ws.addRow(H); h.height=30; h.font={bold:true,color:{argb:'FF1C0D2E'}};
   h.eachCell(c=>{ c.alignment={wrapText:true,vertical:'middle',horizontal:'center'}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0EAF6'}}; c.border={bottom:{style:'thin',color:{argb:'FF9C8FB5'}}}; });
   // 18.12.2026: перенос текста во всех ячейках (длинные названия/артикулы/подсказка загрузки не влезают в ширину)
   const right=c=>{ c.alignment={horizontal:'right',vertical:'top',wrapText:true}; };
@@ -560,24 +566,26 @@ function shipSheet(wb,name,rows){
   let sTr=0,sSht=0,sOb=0;
   [...bySup.keys()].sort((a,b)=>a.localeCompare(b,'ru')).forEach(sup=>{
     const rs=bySup.get(sup);
-    const gTr=rs.reduce((a,r)=>a+(r[4]||0),0), gSht=rs.reduce((a,r)=>a+(r[5]||0),0), gOb=rs.reduce((a,r)=>a+(r[7]||0),0);
+    const gTr=rs.reduce((a,r)=>a+(r[iTr]||0),0), gSht=rs.reduce((a,r)=>a+(r[iSht]||0),0), gOb=rs.reduce((a,r)=>a+(r[iVol]||0),0);
     sTr+=gTr; sSht+=gSht; sOb+=gOb;
-    const gh=ws.addRow([sup,'','','',gTr,gSht,'',gOb,'']); gh.font={bold:true};
+    const g=blank(); g[0]=sup; g[iTr]=gTr; g[iSht]=gSht; g[iVol]=gOb;
+    const gh=ws.addRow(g); gh.font={bold:true};
     gh.eachCell(c=>{ wrap(c); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEFE9F5'}}; c.border={bottom:{style:'hair',color:{argb:'FFD7CDE6'}}}; });
-    right(gh.getCell(5)); right(gh.getCell(6));
-    gh.getCell(8).numFmt='0.00%'; right(gh.getCell(8));
+    right(gh.getCell(iTr+1)); right(gh.getCell(iSht+1));
+    gh.getCell(iVol+1).numFmt='0.00%'; right(gh.getCell(iVol+1));
     rs.forEach((r,i)=>{ const row=ws.addRow(r); row.outlineLevel=1; row.hidden=true;
       row.eachCell(c=>{ wrap(c); if(i%2) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F9FB'}}; });
       row.getCell(3).numFmt='@'; row.getCell(4).numFmt='@';
-      right(row.getCell(5)); right(row.getCell(6));
-      const pc=row.getCell(8); pc.numFmt='0.00%'; right(pc); });
+      right(row.getCell(iTr+1)); right(row.getCell(iSht+1));
+      const pc=row.getCell(iVol+1); pc.numFmt='0.00%'; right(pc); });
   });
-  const tot=ws.addRow(['Итого','','','',sTr,sSht,'',sOb,'']); tot.font={bold:true};
-  tot.eachCell(c=>{ wrap(c); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
-  right(tot.getCell(5)); right(tot.getCell(6));
+  const tot=blank(); tot[0]='Итого'; tot[iTr]=sTr; tot[iSht]=sSht; tot[iVol]=sOb;
+  const tr=ws.addRow(tot); tr.font={bold:true};
+  tr.eachCell(c=>{ wrap(c); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE7EF'}}; c.border={top:{style:'thin',color:{argb:'FFE33D78'}}}; });
+  right(tr.getCell(iTr+1)); right(tr.getCell(iSht+1));
   const hint=palHint(sOb);
   // 18.12.2026: в «Итого» — текстом (число Excel не переносит и показывает ###): «462,00% (5 паллет по 0,92)»
-  const hc=tot.getCell(8);
+  const hc=tr.getCell(iVol+1);
   if(hint){ hc.value=`${(sOb*100).toFixed(2).replace('.',',')}% (${hint})`; hc.font={bold:true}; }
   else { hc.value=Math.round(sOb*10000)/100; hc.numFmt='0.00%'; }
   right(hc);
@@ -620,8 +628,8 @@ async function exportShip(kind){
       Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([sc,rows])=>{
         const a=rows.sort((x,y)=>String(P[x.chrt_id]?.vendor_code||'').localeCompare(String(P[y.chrt_id]?.vendor_code||''))).map(d=>{
           const p=P[d.chrt_id]||{}, l=L[d.chrt_id]||{}, art=String(p.vendor_code||p.chrt_id)+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'');
-          return [p.title||art,p.supplier||'—',String(p.barcode||''),boxOf(p), d.b, d.b*(Number(l.box_qty)||0), C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):''), art]; });
-        shipSheet(wb,sc,a);
+          return [p.title||art,p.supplier||'—',String(p.barcode||''),boxOf(p), d.b, d.b*(Number(l.box_qty)||0), '', C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):'')]; });
+        shipSheet(wb,sc,a,SHIP_H_WB,SHIP_W_WB);
       });
       await shipSave(wb,`Отгрузка_WB_${WEEK}.xlsx`,err); return;
     }
