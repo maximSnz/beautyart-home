@@ -37,6 +37,14 @@
  .sact{display:flex;gap:10px;align-items:center;margin-top:16px}
  .btn2.danger{background:#E33D78;border-color:#E33D78;color:#fff}
  .btn2.danger:hover{border-color:#c62b64;color:#fff}
+ /* блокирующее окно на время записи (18.12.2026): нельзя случайно закрыть/обновить/щёлкнуть */
+ .busy{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(28,13,46,.5);backdrop-filter:blur(3px)}
+ .busy .bcard{background:#fff;border-radius:16px;padding:22px 28px;box-shadow:0 24px 60px rgba(28,13,46,.4);text-align:center;max-width:440px}
+ .busy .spin{width:38px;height:38px;margin:0 auto 12px;border:4px solid rgba(84,66,115,.2);border-top-color:#E33D78;border-radius:50%;animation:bspin .9s linear infinite}
+ @keyframes bspin{to{transform:rotate(360deg)}}
+ .busy .bt{color:#1C0D2E;font-size:1.05em}
+ .busy .bn{color:#94a3b8;font-size:.85em;margin-top:6px}
+ @media (prefers-reduced-motion:reduce){.busy .spin{animation:none}}
  .plats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 12px}
  .plat{background:#f8f9fb;border:2px solid rgba(84,66,115,.1);border-radius:12px;padding:10px 12px;font-size:.9em}
  .plat.go{border-color:#22c55e}.plat.wait{border-color:#d97706}
@@ -149,6 +157,7 @@
     <div class="scroll"><table id="t" class="pt"></table></div>
   </div>
 </div>
+<div class="busy hide" id="busy"><div class="bcard"><div class="spin"></div><div class="bt" id="busyText">Выполняется…</div><div class="bn">Не закрывайте и не обновляйте страницу — дождитесь окончания.</div></div></div>
 <div class="smodal" id="buyModal" onclick="if(event.target===this)closeBuy()">
   <div class="spanel" role="dialog" aria-label="Перенос «К закупке» в «Согласовано»">
     <div class="shead"><div><div class="stitle">⇄ Перенос «К закупке» в «Согласовано»</div><div class="ssub" id="buySub"></div></div><button class="sx" onclick="closeBuy()" title="Закрыть (Esc)">✕</button></div>
@@ -429,7 +438,7 @@ function stepPopRender(){
     <div class="spr"><b>Анна</b>${annaDone()?'<span class="done">✓ согласовано</span>':ed?'<button class="btn2" onclick="agree()">Согласование</button>':'<span class="mute">ждём все три заявки у закупщика</span>'}</div>`;
   pop.classList.add('on');}
 document.addEventListener('click',e=>{if(!(e.target instanceof Element)||!e.target.closest('.stepswrap'))stepPopClose();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){stepPopClose();closeBuy();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!BUSY){stepPopClose();closeBuy();}});
 function renderSteps(){
   const st=stageOf(),stIdx=st?STAGES.findIndex(s=>s[0]===st):-1;
   document.getElementById('steps').innerHTML=STAGES.map((s,i)=>{
@@ -477,6 +486,11 @@ async function setFaceFact(k,fk,v){
   }catch(e){fail(e);}
   render();}
 
+// блокирующее окно на время записи (18.12.2026): во время записи нельзя случайно закрыть/обновить страницу или щёлкнуть мимо
+let BUSY=false;
+function showBusy(text){BUSY=true;document.getElementById('busyText').textContent=text||'Выполняется…';document.getElementById('busy').classList.remove('hide');}
+function hideBusy(){BUSY=false;document.getElementById('busy').classList.add('hide');}
+window.addEventListener('beforeunload',e=>{if(BUSY){e.preventDefault();e.returnValue='';return '';}});
 // РАЗОВО (18.12.2026, для недели 14.12): «Согласовано» := «К закупке» (= заявлено − ФФ, ≥ 0) по всем площадкам; кнопка ⇄ у переключателя недель. Убрать после переноса.
 function openBuy(){
   const m=document.getElementById('buyModal');if(!m)return;
@@ -488,16 +502,19 @@ async function buyGo(){closeBuy();await copyBuyToAg();}
 async function copyBuyToAg(){
   const err=document.getElementById('err');err.textContent='';
   if(!ITEMS.length){err.textContent='Нет товаров за эту неделю.';return;}
-  const now=new Date().toISOString(),B={ip:[],ooo:[],wb:[]};let n=0;
-  ITEMS.forEach(it=>parts(it).forEach(x=>{const v=Math.max(x.req-(x.ff||0),0);if(x.ag===v&&x.ag!=null)return;n++;
-    B[x.k].push(x.k==='wb'?{week:WEEK,chrt_id:x.id,ff_boxes:x.ff,agreed_boxes:v,updated_at:now}:{week:WEEK,product_id:x.id,ff_boxes:x.ff,agreed_boxes:v,updated_at:now});}));
-  const errs=[];
-  const put=async(base,table,rows,conflict)=>{if(!rows.length)return;try{await upsert(base,table,rows,conflict);}catch(e){errs.push((base==='ooo'?'ООО':table==='wb_purchase_supply'?'WB':'ИП')+': '+e.message);}};
-  await put('ip','purchase_supply',B.ip,'week,product_id');
-  await put('ooo','purchase_supply',B.ooo,'week,product_id');
-  await put('ip','wb_purchase_supply',B.wb,'week,chrt_id');
-  await loadWeek();
-  document.getElementById('msg').innerHTML=errs.length?`<span class="bad">Перенос: строк ${n} — ИП ${B.ip.length}, ООО ${B.ooo.length}, WB ${B.wb.length}; ошибки: ${esc(errs.join('; '))} — нажмите ⇄ ещё раз</span>`:`<span class="ok">⇄ Перенос за ${ddmm(WEEK)}: строк ${n} — ИП ${B.ip.length}, ООО ${B.ooo.length}, WB ${B.wb.length}</span>`;
+  showBusy('Перенос «К закупке» в «Согласовано»…');
+  try{
+    const now=new Date().toISOString(),B={ip:[],ooo:[],wb:[]};let n=0;
+    ITEMS.forEach(it=>parts(it).forEach(x=>{const v=Math.max(x.req-(x.ff||0),0);if(x.ag===v&&x.ag!=null)return;n++;
+      B[x.k].push(x.k==='wb'?{week:WEEK,chrt_id:x.id,ff_boxes:x.ff,agreed_boxes:v,updated_at:now}:{week:WEEK,product_id:x.id,ff_boxes:x.ff,agreed_boxes:v,updated_at:now});}));
+    const errs=[];
+    const put=async(base,table,rows,conflict)=>{if(!rows.length)return;try{await upsert(base,table,rows,conflict);}catch(e){errs.push((base==='ooo'?'ООО':table==='wb_purchase_supply'?'WB':'ИП')+': '+e.message);}};
+    await put('ip','purchase_supply',B.ip,'week,product_id');
+    await put('ooo','purchase_supply',B.ooo,'week,product_id');
+    await put('ip','wb_purchase_supply',B.wb,'week,chrt_id');
+    await loadWeek();
+    document.getElementById('msg').innerHTML=errs.length?`<span class="bad">Перенос: строк ${n} — ИП ${B.ip.length}, ООО ${B.ooo.length}, WB ${B.wb.length}; ошибки: ${esc(errs.join('; '))} — нажмите ⇄ ещё раз</span>`:`<span class="ok">⇄ Перенос за ${ddmm(WEEK)}: строк ${n} — ИП ${B.ip.length}, ООО ${B.ooo.length}, WB ${B.wb.length}</span>`;
+  }catch(e){fail(e);}finally{hideBusy();}
 }
 
 // ===== «Согласовано»: все три недели → «Распределение», раскладка как на страницах площадок =====
@@ -535,6 +552,7 @@ async function agree(){
   const miss=[];ITEMS.forEach(it=>parts(it).forEach(x=>{if(x.req-x.ff>0&&x.ag==null)miss.push(PL.find(p=>p.k===x.k).name+' '+x.art);}));
   if(miss.length){err.textContent=`Заполните «Согласовано» по всем товарам к закупке (не заполнено: ${miss.length}, напр. ${miss.slice(0,3).join(', ')})`;return;}
   if(!confirm(`Отметить согласованными все три заявки недели ${ddmm(WEEK)}? Обеспеченное (ФФ + согласовано) разложится: у Ozon — по кластерам пропорционально заявленному, у WB — по СЦ по долям спроса. Дальше менеджеры правят распределение на страницах заявок.`))return;
+  showBusy('Согласование…');
   const now=new Date().toISOString(),done=[];
   try{
     for(const p of PL){
@@ -554,7 +572,7 @@ async function agree(){
       }
       await patchWeek(p,{status:'distribution',agreed_at:now});done.push(p.name);
     }
-  }catch(e){err.textContent=`Ошибка: ${e.message}. ${done.length?'Уже согласованы: '+done.join(', ')+' — остальные согласуйте на страницах площадок или повторите.':''}`;}
+  }catch(e){err.textContent=`Ошибка: ${e.message}. ${done.length?'Уже согласованы: '+done.join(', ')+' — остальные согласуйте на страницах площадок или повторите.':''}`;}finally{hideBusy();}
   await loadBase();await loadWeek();}
 
 // ===== Excel поставщику: один файл, сумма площадок =====
