@@ -430,26 +430,27 @@ function needLight(src,p){
   const box=Number(p.box_qty)||0; if(!(box>0)) return null;
   const iso=needIso(MONTH), nDays=Math.round((nDate(iso.to)-nDate(iso.from))/864e5)+1;
   const k=1+(Number(p.boost)||0)/100, rows=p.rows||[], LT=SET[src]?SET[src].lt:{}, calc=Number(p.calc)||0, need=Number(p.need)||0;
-  let sumS=0, sumEnd=0, sumW=0, tg=0, stock=0; const list=[];
+  let sumS=0, sumOn=0, sumW=0, tg=0, stock=0; const list=[];
   rows.forEach(r=>{
-    const Sc=(Number(r.S)||0)/k, dDay=Sc/nDays; if(!(dDay>0)) return;         // спрос кластера по методологии (без ручного повышения)
-    const order=calc>0? need*box*((Number(r.box)||0)/calc) : need*box*(Number(r.sh)||0);   // Заказ товара, разложенный по расчёту кластера
-    const end=(Number(r.start)||0)+order-Sc, days=end/dDay, lt=LT[r.c], t=Number(lt&&lt.target_days)||0, w=Number(r.sh)||0;
+    const Sc=(Number(r.S)||0)/k, dDay=Sc/nDays; if(!(dDay>0)) return;         // спрос кластера по методологии
+    const order=calc>0? need*box*((Number(r.box)||0)/calc) : need*box*(Number(r.sh)||0);
+    const lt=LT[r.c], cov=needCov(lt||{}), t=Number(lt&&lt.target_days)||0, w=Number(r.sh)||0;
+    const end=(Number(r.start)||0)+order-Sc, onhand=end-cov*dDay, days=onhand/dDay;   // остаток на складе на конец (без «в пути» = срока поставки)
     list.push({c:r.c, days, t, st:days<t?'r':'g'});
-    sumS+=Sc; sumEnd+=end; sumW+=w; tg+=w*t; stock+=Number(r.now)||0;
+    sumS+=Sc; sumOn+=onhand; sumW+=w; tg+=w*t; stock+=Number(r.now)||0;
   });
   if(!list.length) return null;
-  const days=sumS>0?sumEnd/(sumS/nDays):null, nrm=sumW?tg/sumW:0;   // норма — страховой запас кластеров
+  const days=sumS>0?sumOn/(sumS/nDays):null, nrm=sumW?tg/sumW:0;   // норма — страховой запас кластеров (14)
   const st=days==null?'g':(days<nrm?'r':'g');
   list.sort((a,b)=>a.st===b.st?a.days-b.days:(a.st==='r'?-1:b.st==='r'?1:a.days-b.days));
-  return {days,end:sumEnd,S:Math.round(sumS),need,start:Math.round(stock),box,nrm,st,list};
+  return {days,end:sumOn,S:Math.round(sumS),need,start:Math.round(stock),box,nrm,st,list};
 }
 const r1=x=>nf.format(Math.round(x*10)/10);
 function lightTip(L){
-  const rows=[['Продажи месяца, шт',nf0.format(L.S)],['Заказ, шт',nf0.format(Math.round(L.need*L.box))],['Запас на конец, шт',nf0.format(Math.round(L.end))],null,
+  const rows=[['Продажи месяца, шт',nf0.format(L.S)],['Заказ, шт',nf0.format(Math.round(L.need*L.box))],['На складе на конец, шт',nf0.format(Math.round(L.end))],null,
     ['Норма (страховой запас)',r1(L.nrm)+' дн', L.st==='r'?'r':'G']];
   (L.list||[]).forEach(x=>rows.push(['  '+x.c, r1(x.days)+' дн', x.st==='r'?'r':'g']));
-  return {h:`Запас на конец ${mLabel(MONTH)}: ${r1(L.days)} дн`, rows, m:'Запас по кластерам — с учётом их спроса; Заказ из расчёта.'};
+  return {h:`Запас на складе на конец ${mLabel(MONTH)}: ${r1(L.days)} дн`, rows, m:'Только склад, без «в пути» (срок поставки). Норма — страховой запас.'};
 }
 function lightChip(L,arr){ if(!L) return '<span class="mute">—</span>'; const ti=(arr||TIPS1).push(lightTip(L))-1; return `<span class="nl ${L.st}" data-ti="${ti}"><i></i>${r1(L.days)} дн</span>`; }
 function ptipHtml(o){ return `${o.t!=null?`<div>${esc(o.t)}</div>`:''}${o.h!=null?`<div class="h">${esc(o.h)}</div>`:''}${o.rows?`<table>${o.rows.map(r=>{ if(!r) return '<tr class="gap"><td colspan="2"></td></tr>'; const [l,v,c,big]=r; return `<tr class="${[big?'big':'',c==='G'?'rg':''].join(' ').trim()}"><td>${esc(l).replace(/^ {2}/,'&nbsp;&nbsp;&nbsp;')}</td><td class="v ${c&&c!=='G'?c:''}">${esc(String(v))}</td></tr>`; }).join('')}</table>`:''}${o.m?`<div class="m">${esc(o.m)}</div>`:''}`; }
