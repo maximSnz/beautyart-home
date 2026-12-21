@@ -387,6 +387,18 @@ async function loadWeekly(){
   SRCS.forEach(src=>Object.keys(WEEKQ[src]).forEach(id=>{ const q=WEEKQ[src][id]; MIX[src][id]=AUTO_W.reduce((s,w,i)=>s+w*(q[BEST_W[4-i]]||0),0); }));
   MODETOT=null; MTKEY='';   // недели/смесь пересчитаны — итоги методик нужно пересчитать
 }
+// сроки — из последней недельной заявки (в справочнике cluster_lead_times устаревшее значение: 18 против 14 в заявках); нет недели — остаётся справочник
+async function loadWeekLT(){
+  for(const base of ['ip','ooo']){
+    try{
+      const wk=await getAll(base,'purchase_week_lead_times?select=week,cluster,force_majeure_days,approval_days,supplier_to_ff_days,ff_assembly_days,ff_to_ozon_days,acceptance_days,target_days,prev_weeks&order=week.desc,cluster');
+      if(!wk.length) continue;
+      const latest=wk[0].week, byC={}; wk.filter(x=>x.week===latest).forEach(r=>{ byC[r.cluster]=r; });
+      const seen=new Set(); C[base].seedLt=(C[base].seedLt||[]).map(s=>{ seen.add(s.cluster); return byC[s.cluster]?{...s,...byC[s.cluster]}:s; });
+      Object.values(byC).forEach(r=>{ if(!seen.has(r.cluster)) C[base].seedLt.push(r); });
+    }catch(e){}
+  }
+}
 // ===== светофор потребности: запас на конец ISO-месяца (с учётом Заказа) против нормы =====
 // сколько дней спроса останется на конец месяца: (запас на начало + Заказ − продажи месяца) ÷ спрос в день;
 // норма — срок поставки + страховой запас (D): 🔴 ниже страхового запаса, 🟡 ниже D, 🟢 не меньше D
@@ -432,6 +444,7 @@ async function loadMonth(){
     needLoad(BASES.ooo.url,HD2,MONTH),
     needLoadWB(BASES.ip.url,HD,MONTH)]);
   C={ip:ci,ooo:co,wb:cw}; SET={}; MODEL={ip:[],ooo:[],wb:[]};
+  await loadWeekLT();   // сроки — из последней недельной заявки (в справочнике stare 18, в заявках 14)
   const live=LIVE();
   SET.ip=needSettings(ci.monthsDb,MONTH,ci.seedLt); SET.ip.turn=ci.monthsDb[MONTH]?.turnover_days;
   SET.ooo=needSettings(co.monthsDb,MONTH,co.seedLt); SET.ooo.turn=co.monthsDb[MONTH]?.turnover_days;
