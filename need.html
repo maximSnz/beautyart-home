@@ -101,6 +101,7 @@
  #t1 .num{width:100%;max-width:64px;box-sizing:border-box;text-align:center}
  #t1 input:not(.num){width:100%;box-sizing:border-box}
  #t1 tr.mgroup td{background:linear-gradient(90deg,rgba(125,54,115,.18),transparent);color:#7D3673;padding-top:10px;border-bottom:2px solid rgba(125,54,115,.25);cursor:pointer;user-select:none}
+ #t1 tr.srchead td{background:linear-gradient(90deg,rgba(120,166,199,.30),transparent);color:#1C0D2E;font-size:1.05em;padding:12px 8px 8px;border-bottom:2px solid rgba(84,66,115,.4)}
  #t1 tr.mgroup .tg{display:inline-block;width:18px;text-align:center;border:1px solid rgba(125,54,115,.4);border-radius:5px;margin-right:6px;font-size:.85em}
  #t1 tr.prow{cursor:pointer}
  #t1 tr.prow:hover td{background:rgba(120,166,199,.08)}
@@ -607,46 +608,41 @@ function renderCards(){
 function srcTag(p){ const s=SRC[p.src]; return `<span class="src">${s.name}${p.src==='wb'?' · Илья':' · '+MGR[p.m]}</span>`; }
 function renderT1(){
   const st=ST(), edN=!st||st==='draft', edA=st==='at_buyer';
-  const v=vis(); TIPS1=[];
+  TIPS1=[];
+  const rp=reqParts(), q=(Q||'').trim().toLowerCase();
+  const partOk=p=>(F==='all'||keyOf(p)===F)&&(!rp||rp.has(keyOf(p)));
+  const searchOk=p=>!q||(p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q);
+  const prodsOf=src=>MODEL[src].filter(p=>partOk(p)&&searchOk(p));
+  const fmt=x=>x==null?'<span class="mute">—</span>':nf.format(x);
+  const rubOf=g=>S(g,p=>{const bc=p.cost==null?null:p.cost*p.box_qty;return bc==null?0:(p.need||0)*bc;});
   let h=`<colgroup><col style="width:18%"><col span="4" style="width:6.5%"><col span="4" style="width:6.5%"><col span="2" style="width:7%"><col style="width:7%"></colgroup>
     <thead><tr><th rowspan="2" class="sub">Товар</th><th colspan="4" class="mhead sep">Расчёт потребности</th><th colspan="4" class="mhead sep">Потребность</th><th class="whead sep" colspan="2">Закупщик</th><th rowspan="2" class="sub sep n">Сумма, ₽</th></tr>
     <tr><th class="sub sep n">План, шт</th><th class="sub n">Запас на конец, шт</th><th class="sub n">Запас на начало, шт</th><th class="sub n">В коробе, шт</th>
       <th class="sub sep n">Расчёт, кор.</th><th class="sub n">Заказ, кор.</th><th class="sub n">Заказ, шт</th><th class="sub n" title="Сколько дней спроса останется на конец месяца с учётом Заказа">Запас на конец, дн</th><th class="wsub sep n">Согласовано, кор.</th><th class="wsub">Комментарий</th></tr></thead><tbody>`;
-  if(!v.length){ const rp=reqParts(); h+=`<tr><td colspan="12" class="mute">${(!PLAN.month||(rp&&rp.size===0))?'Заявки ещё не созданы — расчёт и заказ появятся после «Создать заявку»':'Нет товаров'}</td></tr>`; }
-  const sups=[...new Set(v.map(it=>it.sup||'—'))].sort((a,b)=>a.localeCompare(b,'ru'));
-  sups.forEach(sup=>{
-    const list=v.filter(it=>(it.sup||'—')===sup).map(it=>({it,t:totOf(it)})), open=OPEN_SUP.has(sup)||!!Q.trim();
-    const gNeed=S(list,x=>x.t.need), gCalc=S(list,x=>x.t.calc), gRub=S(list,x=>x.t.rub);
-    h+=`<tr class="mgroup" onclick="toggleSup('${esc(sup).replace(/'/g,'&#39;')}')"><td colspan="12"><span class="tg">${open?'▾':'▸'}</span>${esc(sup)} — ${list.length} тов. · расчёт ${nf.format(gCalc)} кор. · заказ ${nf.format(gNeed)} кор. · ${rub.format(gRub)} ₽</td></tr>`;
-    if(!open)return;
-    list.forEach(({it,t})=>{
-      const op=isOpen(it.key), box=(it.parts.find(p=>p.box_qty>0)?.box_qty)||0;
-      const fmt=x=>x==null?'<span class="mute">—</span>':nf.format(x);
-      const stats=it.parts.map(p=>needLight(p.src,p)).filter(Boolean); let lg='<span class="mute">—</span>';
-      if(stats.length){ const worst=stats.some(s=>s.st==='r')?'r':stats.some(s=>s.st==='y')?'y':'g', minD=Math.min(...stats.map(s=>s.days));
-        const rows=it.parts.map(p=>{ const L=needLight(p.src,p); return L?[(p.src==='wb'?'WB':(p.src==='ip'?'Ozon ИП':'Ozon ООО'))+' · '+(p.src==='wb'?'Илья':MGR[p.m]), r1(L.days)+' дн', L.st]:null; }).filter(Boolean);
-        const ti=TIPS1.push({h:`Запас на конец ${mLabel(MONTH)} — по частям`, rows, m:'Заказ из расчёта; срежете — станет ниже нормы.'})-1;
-        lg=`<span class="nl ${worst}" data-ti="${ti}"><i></i>${r1(minD)} дн</span>`; }
-      h+=`<tr class="prow" onclick="toggleItem('${esc(it.key).replace(/'/g,'&#39;')}')"><td><span class="tg" style="display:inline-block;width:16px">${op?'▾':'▸'}</span><b>${esc(it.art)}</b><div class="pname">${esc(it.name)}${[...it.mgr].length>1?' · Илья/Ольга':''}</div></td>
-        <td class="n sep">${fmt(t.plan)}</td><td class="n">${fmt(t.tEnd)}</td><td class="n">${fmt(t.start)}</td><td class="n">${box||''}</td>
-        <td class="n sep">${fmt(t.calc)}</td><td class="n"><b>${nf.format(t.need)}</b></td><td class="n mute">${nf0.format(t.needQty)}</td><td class="n">${lg}</td>
-        <td class="n sep">${t.ag==null?'<span class="mute">—</span>':'<b>'+nf.format(t.ag)+'</b>'}</td><td></td>
-        <td class="n sep">${t.rub?rub.format(t.rub):'<span class="mute">—</span>'}</td></tr>`;
-      if(!op)return;
-      it.parts.forEach(p=>{
-        const bc=p.cost==null?null:p.cost*p.box_qty, rubP=bc==null?0:(p.ag!=null?p.ag:p.need||0)*bc;
-        h+=`<tr class="sub"><td>${srcTag(p)} <span class="mute">${esc(p.offer_id)}</span></td>
+  let n=0;
+  ['ip','ooo','wb'].forEach(src=>{
+    const list=prodsOf(src); if(!list.length) return; n+=list.length;
+    h+=`<tr class="srchead"><td colspan="12">${SRC[src].name} — ${list.length} тов. · Заказ ${nf.format(S(list,p=>p.need))} кор. · ${rub.format(rubOf(list))} ₽</td></tr>`;
+    const sups=[...new Set(list.map(p=>p.supplier||'—'))].sort((a,b)=>a.localeCompare(b,'ru'));
+    sups.forEach(sup=>{
+      const g=list.filter(p=>(p.supplier||'—')===sup), key=src+'|'+sup, open=OPEN_SUP.has(key)||!!q;
+      h+=`<tr class="mgroup" onclick="toggleSup('${esc(key).replace(/'/g,'&#39;')}')"><td colspan="12"><span class="tg">${open?'▾':'▸'}</span>${esc(sup)} — ${g.length} тов. · расчёт ${nf.format(S(g,p=>p.calc))} кор. · заказ ${nf.format(S(g,p=>p.need))} кор. · ${rub.format(rubOf(g))} ₽</td></tr>`;
+      if(!open) return;
+      g.forEach(p=>{
+        const bc=p.cost==null?null:p.cost*p.box_qty, rubP=bc==null?0:(p.ag!=null?p.ag:p.need||0)*bc, lg=lightChip(needLight(src,p));
+        h+=`<tr class="prow"><td><b>${esc(p.offer_id)}</b><div class="pname">${esc(p.name)}</div></td>
           <td class="n sep">${fmt(p.planIso)}</td><td class="n">${fmt(p.tEnd)}</td><td class="n">${fmt(p.start)}</td><td class="n">${p.box_qty>0?p.box_qty:''}</td>
           <td class="n sep">${p.nobox?'<span class="bad">нет «в коробе»</span>':fmt(p.calc)}</td>
-          <td class="n">${edN&&!p.nobox?`<input class="num" type="number" min="0" step="1" value="${p.need}" onchange="setNeed('${p.src}',${p.product_id},this.value)" onclick="event.stopPropagation()">`:'<b>'+p.need+'</b>'}</td>
+          <td class="n">${edN&&!p.nobox?`<input class="num" type="number" min="0" step="1" value="${p.need}" onchange="setNeed('${src}',${p.product_id},this.value)">`:'<b>'+p.need+'</b>'}</td>
           <td class="n mute">${nf0.format((p.need||0)*(p.box_qty||0))}</td>
-          <td class="n">${lightChip(needLight(p.src,p))}</td>
-          <td class="n sep">${edA?`<input class="num" type="number" min="0" step="1" value="${p.ag??''}" placeholder="—" onchange="setAg('${p.src}',${p.product_id},this.value)">`:(p.ag??'—')}</td>
-          <td>${edA?`<input value="${esc(p.comment)}" onchange="setComment('${p.src}',${p.product_id},this.value)">`:esc(p.comment)}</td>
+          <td class="n">${lg}</td>
+          <td class="n sep">${edA?`<input class="num" type="number" min="0" step="1" value="${p.ag??''}" placeholder="—" onchange="setAg('${src}',${p.product_id},this.value)">`:(p.ag??'—')}</td>
+          <td>${edA?`<input value="${esc(p.comment)}" onchange="setComment('${src}',${p.product_id},this.value)">`:esc(p.comment)}</td>
           <td class="n sep">${bc==null?'<span class="warn">—</span>':rub.format(rubP)}</td></tr>`;
       });
     });
   });
+  if(!n){ const rpx=reqParts(); h+=`<tr><td colspan="12" class="mute">${(!PLAN.month||(rpx&&rpx.size===0))?'Заявки ещё не созданы — расчёт и заказ появятся после «Создать заявку»':'Нет товаров'}</td></tr>`; }
   document.getElementById('t1').innerHTML=h+'</tbody>';
   ptipOn(document.getElementById('t1'),'td .nl',td=>TIPS1[+td.dataset.ti]);
 }
@@ -663,10 +659,12 @@ function renderSup(){
 function exportSup(i){
   const [sup]=SUP_LIST[i]||[]; if(!sup)return;
   if(!window.XLSX){ document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
-  const rows=vis().filter(it=>it.sup===sup).map(it=>({it,t:totOf(it)})).filter(x=>x.t.need>0).sort((a,b)=>a.it.art.localeCompare(b.it.art)).map(({it,t})=>[it.art,it.name||'',t.needQty,t.need]);
-  const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]);
-  ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}];
-  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Заказ');
+  const rp=reqParts();
+  const listOf=src=>MODEL[src].filter(p=>(p.supplier||'—')===sup&&(F==='all'||keyOf(p)===F)&&(!rp||rp.has(keyOf(p)))&&(p.need||0)>0).sort((a,b)=>String(a.offer_id).localeCompare(String(b.offer_id)));
+  const wsOf=list=>{ const rows=list.map(p=>[p.offer_id,p.name||'',(p.need||0)*(p.box_qty||0),p.need]); const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]); ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}]; return ws; };
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsOf(listOf('ip').concat(listOf('wb'))), 'ИП');
+  XLSX.utils.book_append_sheet(wb, wsOf(listOf('ooo')), 'ООО');
   XLSX.writeFile(wb,`Потребность_${MONTH}_${String(sup).trim().replace(/[\\/:*?"<>|]+/g,'_')}.xlsx`);
 }
 
