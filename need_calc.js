@@ -120,9 +120,9 @@ async function needLoad(url,hd,month){
   const needs={}; nd.forEach(n=>needs[n.product_id]=n);
   const prod=pr.filter(p=>!p.archived);
   try{
+    // группы — по категории Ozon из market_category_daily (21.12.2026: market_report убран — отдавал сотни тысяч строк и тормозил страницу;
+    // category_id покрывает все действующие товары)
     const CAT={}; (await get('/rest/v1/market_category_daily?select=category_id,category&order=category_id,day')).forEach(x=>{ if(x.category) CAT[String(x.category_id)]=x.category; });
-    const skus=[...new Set(prod.filter(p=>p.type_id&&!CAT[p.type_id]&&p.sku).map(p=>p.sku))];
-    if(skus.length) (await get(`/rest/v1/market_report?select=sku,category&sku=in.(${skus.join(',')})&order=report_date,category,sku`)).forEach(x=>{ const p=prod.find(q=>String(q.sku)===String(x.sku)); if(p&&!CAT[p.type_id]) CAT[p.type_id]=x.category; });
     prod.forEach(p=>p.grp=needGrpOf(p,CAT));
   }catch(e){ prod.forEach(p=>p.grp=needGrpOf(p,{})); }
   const status=monthsDb[month]?.status||null;
@@ -142,7 +142,8 @@ const NEED_WB='Россия';
 async function needLoadWB(url,hd,month){
   const get=async path=>{ let out=[],off=0; for(;;){ const r=await fetch(url+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:hd}); if(!r.ok) throw new Error(path.split('?')[0].replace('/rest/v1/','')+' HTTP '+r.status); const j=await r.json(); out=out.concat(j); if(j.length<1000) break; off+=1000; } return out; };
   const msk=n=>new Date(Date.now()+3*36e5+n*864e5).toISOString().slice(0,10), DD=28, TRANSIT=new Set([2,3,4,6]), PSEUDO=/^В пути/;
-  const last=await get('/rest/v1/wb_stock_history?select=report_date&order=report_date.desc&limit=1'), snap=last[0]?.report_date||null;
+  // последнюю дату снимка остатков берём одним запросом (21.12.2026: через пагинатор тянулась вся таблица — ~2 с тормоза)
+  const last=await fetch(url+'/rest/v1/wb_stock_history?select=report_date&order=report_date.desc&limit=1',{headers:hd}).then(r=>r.ok?r.json():[]).catch(()=>[]), snap=last[0]?.report_date||null;
   const pm=[...new Set([needIso(month).from.slice(0,7),month,nAddM(month,1),nAddM(month,2),nAddM(month,3)])];
   const [pr,st,od,sp,sg,ms,wk,lt,pl,nd]=await Promise.all([
     get('/rest/v1/wb_products?select=chrt_id,vendor_code,tech_size,title,subject,supplier,box_qty,archived,wb_archived,wb_trash&order=chrt_id'),

@@ -166,6 +166,14 @@
  table.bt td.hintCell .hchip .tl i.g.on{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.16)}
  table.bt td.hintCell .hchip .tl i.y.on{background:#eab308;box-shadow:0 0 0 2px rgba(234,179,8,.18)}
  table.bt td.hintCell .hchip .tl i.r.on{background:#E33D78;box-shadow:0 0 0 2px rgba(227,61,120,.16)}
+ /* тёмное окошко-подсказка — как в заявке (ptip) */
+ .ptip{position:fixed;z-index:9999;min-width:220px;max-width:360px;background:rgba(28,13,46,.95);color:#fff;border-radius:12px;padding:8px 12px;font-size:12px;line-height:1.32;box-shadow:0 12px 32px rgba(28,13,46,.35);pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .16s,transform .16s;backdrop-filter:blur(6px)}
+ .ptip.on{opacity:1;transform:none}
+ .ptip .h{font-size:1.05em;margin-bottom:6px;color:#fde047}
+ .ptip table{border-collapse:collapse;width:100%}.ptip td{padding:1px 0;border:0;background:none;color:#e2e8f0}.ptip td.v{text-align:right;padding-left:14px;white-space:nowrap;color:#fff}
+ .ptip .g{color:#4ade80!important}.ptip .r{color:#f87171!important}.ptip .y{color:#fde047!important}.ptip .m{color:#94a3b8;margin-top:6px;font-size:.9em}
+ .ptip tr.rg td{color:#4ade80!important}.ptip tr.gap td{height:10px;padding:0}
+ .ptip tr.big td{padding-top:4px;border-top:1px solid rgba(255,255,255,.18);font-size:1.02em}
  table.lt2{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:1100px}
  table.lt2 th{font-weight:normal;font-size:.82em;color:#544273;padding:6px 8px;text-align:center;vertical-align:middle;line-height:1.15;background:rgba(120,166,199,.1);border-bottom:1px dashed #cbd5e1}
  table.lt2 td{padding:5px 6px;border-bottom:1px dashed rgba(84,66,115,.12);text-align:center}table.lt2 td:first-child{text-align:left}
@@ -318,7 +326,7 @@ let ITEMS=[], OPEN_SUP=new Set(), OPEN_ITEM=new Set(), F='all', Q='', MEMPART={}
 let SET_PART='m1|ozon', SET_SRC='ip', BT_MODE='grp', BT_Q='', BT_PAGE=0, LT_PAGE=0, MEMBOOST={}, PENDING=null;
 let BEST_W=[], WEEKQ={ip:{},ooo:{},wb:{}}, MIX={ip:{},ooo:{},wb:{}}, MODES={}, MODE_FORCE=null;
 let EXCLS={ip:new Set(),ooo:new Set(),wb:new Set()}, HAS_EXCL={ip:false,ooo:false,wb:false};
-let WLINES={ip:new Map(),ooo:new Map()}, RATES={}, EFFC={};   // заявки прошлых недель по кластерам (для светофора) и ручные темпы
+let WLINES={ip:new Map(),ooo:new Map()}, RATES={}, EFFC={}, HINT_TIPS=[];   // заявки прошлых недель по кластерам (для светофора), ручные темпы, подсказки светофора
 
 async function go(){
   if(!await BA_AUTH.login(SUPABASE_URL,HD))return;
@@ -370,6 +378,7 @@ async function loadWeekly(){
       const o=WEEKQ.wb[x.chrt_id]=WEEKQ.wb[x.chrt_id]||{}; o[w]=(o[w]||0)+1; });
   }catch(e){}
   SRCS.forEach(src=>Object.keys(WEEKQ[src]).forEach(id=>{ const q=WEEKQ[src][id]; MIX[src][id]=AUTO_W.reduce((s,w,i)=>s+w*(q[BEST_W[4-i]]||0),0); }));
+  MODETOT=null; MTKEY='';   // недели/смесь пересчитаны — итоги методик нужно пересчитать
 }
 // ===== светофор и темп по товару (как в заявке, 21.12.2026) =====
 async function loadWlines(){
@@ -406,18 +415,33 @@ function hintPartsN(src,p){ if(!(src==='ip'||src==='ooo')) return {tempo:'',ligh
   const factW=(WEEKQ[src]?.[p.product_id]?.[BEST_W[4]]||0)/7, A=autoRatesN(src,p), cells=cellsW(), r2=f=>nf.format(Math.round(f*10)/10), tempo=[], light=[], plan=[];
   cells.forEach((w,i)=>{ const start=wkPlanRateN(src,p,w)||factW, locked=i<NLOCK, R=locked?Math.round((A[i]||0)*10)/10:rateOfN(p,w,start);
     const h=weekStateN(src,p,w,R), lit=!h?'g':(h.zero.length?'r':'')+(h.less.length?'y':'')+(!h.zero.length&&!h.less.length?'g':'');
-    let tip=`Неделя ${ddmm(w)} · темп ${r2(R)} шт/дн ${locked?'(авто)':'(ручной)'}`;
-    if(h){ if(h.zero.length)tip+=`\n🔴 хватит меньше ${NDAYS} дн — ${h.zero.length} кл.: `+h.zero.map(o=>o.c+' '+r2(o.cover)+' дн').join(', ');
-      if(h.less.length)tip+=`\n🟡 меньше нормы (${r2(h.less[0].tgt)} дн) — ${h.less.length} кл.: `+h.less.map(o=>o.c+' '+r2(o.cover)+' дн').join(', ');
-      if(h.ok.length)tip+=`\n🟢 хватает (≥ ${r2(h.ok[0].tgt)} дн) — ${h.ok.length} кл.`; }
+    const rows=[];
+    if(h){ if(h.zero.length) rows.push([`🔴 хватит меньше ${NDAYS} дн — ${h.zero.length} кл.`,'',null,true], ...h.zero.map(o=>['  '+o.c, r2(o.cover)+' дн','r']));
+      if(h.less.length) rows.push([`🟡 меньше нормы (запас ${r2(h.less[0].tgt)} дн) — ${h.less.length} кл.`,'',null,true], ...h.less.map(o=>['  '+o.c, r2(o.cover)+' дн','y']));
+      if(h.ok.length) rows.push([`🟢 хватает (≥ ${r2(h.ok[0].tgt)} дн) — ${h.ok.length} кл.`,'',null,true], ...h.ok.map(o=>['  '+o.c, r2(o.cover)+' дн','g'])); }
+    const ti=HINT_TIPS.push({h:`Неделя ${ddmm(w)} · темп ${r2(R)} шт/дн ${locked?'(авто)':'(ручной)'}`, rows, m:`Поставка недели — заявка недели ${ddmm(addD(w,-7))}. План дня ${r2(wkPlanRateN(src,p,w))}, факт последней закрытой недели ${r2(factW)}.`})-1;
     tempo.push(`<div class="hr"><span class="hrl">${ddmm(w)}</span>`+(locked
       ? `<input class="hrate locked" type="number" value="${R}" readonly title="Авто-темп: (остаток + в пути + поставка недели) ÷ ${NTGT} дн — править нельзя">`
       : `<input class="hrate" type="number" min="0" step="1" value="${Math.round(R*10)/10}" data-pid="${p.product_id}" data-w="${w}" title="Темп этой недели, шт/дн (по умолчанию — план дня)" onchange="setRateN(this)" onkeydown="if(event.key==='Enter')this.blur()">`)+`</div>`);
     const dotS=['g','y','r'].map(k=>`<i class="${k}${lit.includes(k)?' on':''}"></i>`).join('');
-    light.push(`<div class="hr"><span class="hchip" title="${esc(tip)}"><span class="tl">${dotS}</span></span></div>`);
-    if(!i) plan.push(`<div class="hr"><span class="hsup" title="План дня недели / факт последней закрытой недели, шт/дн">${r2(wkPlanRateN(src,p,w))} / ${r2(factW)}</span></div>`);
+    light.push(`<div class="hr"><span class="hchip" data-ti="${ti}"><span class="tl">${dotS}</span></span></div>`);
+    if(!i) plan.push(`<div class="hr"><span class="hsup" data-ti="${ti}" title="План дня недели / факт последней закрытой недели, шт/дн">${r2(wkPlanRateN(src,p,w))} / ${r2(factW)}</span></div>`);
   });
   return {tempo:tempo.join(''),light:light.join(''),plan:plan.join('')}; }
+function ptipHtml(o){ return `${o.t!=null?`<div>${esc(o.t)}</div>`:''}${o.h!=null?`<div class="h">${esc(o.h)}</div>`:''}${o.rows?`<table>${o.rows.map(r=>{ if(!r) return '<tr class="gap"><td colspan="2"></td></tr>'; const [l,v,c,big]=r; return `<tr class="${[big?'big':'',c==='G'?'rg':''].join(' ').trim()}"><td>${esc(l).replace(/^ {2}/,'&nbsp;&nbsp;&nbsp;')}</td><td class="v ${c&&c!=='G'?c:''}">${esc(String(v))}</td></tr>`; }).join('')}</table>`:''}${o.m?`<div class="m">${esc(o.m)}</div>`:''}`; }
+function ptipOn(box,sel,get){ if(!box||box._tip) return; box._tip=1;
+  const tp=document.createElement('div'); tp.className='ptip'; document.body.appendChild(tp);
+  let cur=null; const off=()=>{ if(cur)cur.classList.remove('hl'); cur=null; tp.classList.remove('on'); };
+  box.addEventListener('mouseover',e=>{ const td=e.target.closest(sel); if(td===cur) return; off(); if(!td||!box.contains(td)) return;
+    if(td.title){ td.dataset.tt=td.title; td.removeAttribute('title'); }
+    cur=td; td.classList.add('hl'); const o=get(td); if(!o) return; tp.innerHTML=ptipHtml(o);
+    const r=td.getBoundingClientRect(), w=tp.offsetWidth, h=tp.offsetHeight; let x=r.left+r.width/2-w/2, y=r.top-h-10; if(y<8) y=r.bottom+10;
+    if(y+h>innerHeight-8) y=Math.max(8,Math.min(r.top-h-10, innerHeight-h-8));
+    tp.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px'; tp.style.top=y+'px'; requestAnimationFrame(()=>tp.classList.add('on')); });
+  box.addEventListener('mouseleave',off); window.addEventListener('scroll',off,true);
+}
+function bindLtTips(){ const tp=document.querySelector('.ptip.on'); if(tp) tp.classList.remove('on');
+  ptipOn(document.getElementById('lt'),'td.hintCell .hchip,td.hintCell .hsup',el=>HINT_TIPS[+el.dataset.ti]); }
 async function loadMonth(){
   document.getElementById('err').textContent='';
   PLAN={};
@@ -683,6 +707,11 @@ function openSet(){ document.getElementById('setModal').classList.add('on'); ren
 function openSetFor(k){ SET_PART=k; PENDING=k; openSet(); }
 function closeSet(){ document.getElementById('setModal').classList.remove('on'); PENDING=null; }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSet(); });
+// колесо крутит содержимое окна настроек, даже если курсор над шапкой/подвалом (как в заявке); подсказки при прокрутке прячем
+document.addEventListener('wheel',e=>{ const m=document.getElementById('setModal'); if(!m||!m.classList.contains('on'))return;
+  const tp=document.querySelector('.ptip.on'); if(tp) tp.classList.remove('on');
+  const lt=document.getElementById('lt'); if(!lt||e.target.closest('#lt'))return; const d=e.deltaY||0; if(!d)return;
+  const before=lt.scrollTop; lt.scrollTop=before+d; if(lt.scrollTop!==before) e.preventDefault(); },{passive:false});
 function setPart(k){ SET_PART=k; BT_PAGE=0; renderSet(); }
 function setSrc(k){ SET_SRC=k; LT_PAGE=0; renderSet(); }
 function setBT(m){ BT_MODE=m; BT_PAGE=0; renderSet(); }
@@ -694,10 +723,16 @@ function btPage(i){ BT_PAGE=i; renderSet(); }
 const LT_PER=5;
 function setMode(k){ if(!LIVE())return; MODES[SET_PART]=k; buildSources(); renderSet(); render(); }
 // итоги по методике (только по части SET_PART) — для карточек вариантов
-function modeTotals(){ const out={};
-  for(const k of ['plan','auto']){ MODE_FORCE=k; buildSources(); let box=0;
-    SRCS.forEach(src=>MODEL[src].forEach(p=>{ if(partKeyOf(src,p)===SET_PART) box+=(p.calc||0); })); out[k]={box}; }
-  MODE_FORCE=null; buildSources(); return out; }
+// итоги по методике (только по части SET_PART) — для карточек вариантов; кэш по части и выбранной методике (не пересчитывать на каждое действие)
+let MODETOT=null, MTKEY='';
+function modeTotals(){ const key=SET_PART+'|'+LIVE()+'|'+JSON.stringify(MODES);
+  if(MODETOT&&MTKEY===key) return MODETOT;
+  const P=PARTS.find(p=>p.k===SET_PART), out={}, save={};
+  P.srcs.forEach(s=>save[s]=MODEL[s]);
+  for(const k of ['plan','auto']){ MODE_FORCE=k; buildPartSources(P.srcs); let box=0;
+    P.srcs.forEach(s=>MODEL[s].forEach(p=>{ if(partKeyOf(s,p)===SET_PART) box+=(p.calc||0); })); out[k]={box}; }
+  MODE_FORCE=null; P.srcs.forEach(s=>{ MODEL[s]=save[s]; });   // вернуть модель части как была — без лишней пересборки
+  MODETOT=out; MTKEY=key; return out; }
 function modeHtml(){
   const live=LIVE(), md=MODES[SET_PART]||'plan', tot=live?modeTotals():null;
   const M=[['plan','По плану продаж','План ISO-месяца: план своего календарного месяца ÷ эфф. дни (выходной ×0,7). Как сейчас.'],
@@ -725,9 +760,10 @@ function renderSet(){
   // Исключённые товары (по лицу)
   h+=`<div class="ssec"><h4>🚫 Товары не заказываем — ${SRC[SET_SRC].name}</h4>`+exclHtml()+`</div>`;
   document.getElementById('lt').innerHTML=h;
+  bindLtTips();
 }
 function boostHtml(){
-  ratesLoad();
+  ratesLoad(); HINT_TIPS=[];
   const live=LIVE(), bo=BOOST(SET_PART), P=PARTS.find(p=>p.k===SET_PART);
   const prod=[].concat(...P.srcs.map(s=>MODEL[s].filter(p=>partKeyOf(s,p)===SET_PART)));
   const byG={}; prod.forEach(p=>{ const g=p.grp||'Без категории'; (byG[g]=byG[g]||[]).push(p); });
@@ -737,13 +773,13 @@ function boostHtml(){
   else{ const q=BT_Q.trim().toLowerCase();
     items=prod.filter(p=>!q||(p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))
       .sort((a,b)=>String(a.offer_id||'').localeCompare(String(b.offer_id||''))||(a.product_id-b.product_id))
-      .map(p=>{ const own=bo['p:'+p.product_id], gv=bo[p.grp]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&gv?` <span class="mute">· группа ${gv>0?'+':''}${gv}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0,qty:(p.calc||0)*(p.box_qty||0),hint:HP?hintPartsN(p.src,p):null}; }); }
+      .map(p=>{ const own=bo['p:'+p.product_id], gv=bo[p.grp]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&gv?` <span class="mute">· группа ${gv>0?'+':''}${gv}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0,qty:(p.calc||0)*(p.box_qty||0),src:p.src,p}; }); }
   const pages=Math.max(1,Math.ceil(items.length/LT_PER)); BT_PAGE=Math.min(Math.max(0,BT_PAGE),pages-1);
   const pg=items.slice(BT_PAGE*LT_PER,BT_PAGE*LT_PER+LT_PER);
   const cg=HP?'<col style="width:17%"><col style="width:21%"><col style="width:9%"><col style="width:11%"><col style="width:29%"><col style="width:13%">':'<col style="width:40%"><col style="width:45%"><col style="width:15%">';
   let h=`<div class="ssec"><h4>Повышение спроса — ${P.label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div><table class="bt"><colgroup>${cg}</colgroup><tr><th>${BT_MODE==='grp'?'Группа товаров':'Товар'}</th>${HP?'<th title="Темп по неделям, шт/дн: первые две недели — авто-темп ((остаток + в пути + поставка недели) ÷ 14 дн), третья — план дня">Темп, шт/дн<span class="hleg">авто · авто · правка</span></th><th title="Хватит ли запаса до поставки — по кластерам: 🔴 меньше недели, 🟡 меньше нормы, 🟢 в норме">Хватит</th><th title="План дня недели / факт последней закрытой недели, шт/дн">План / факт<span class="hleg">шт/дн</span></th>':''}<th>Корректировка спроса, %</th><th>Коробов <span class="mute">/ шт</span></th></tr>`;
-  h+=pg.map(it=>{ const k=esc(it.key).replace(/'/g,'&#39;');
-    return `<tr><td title="${it.title}">${it.name}</td>${HP?`<td class="tempoCell">${it.hint.tempo||''}</td><td class="hintCell">${(it.hint&&it.hint.light)||''}</td><td class="planCell">${(it.hint&&it.hint.plan)||''}</td>`:''}<td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="-100" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent=(this.value>0?'+':'')+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>${it.v>0?'+':''}${it.v}%</b></span></td><td>${nf.format(it.box)}${it.qty>0?` <span class="mute">/ ${nf.format(it.qty)}</span>`:''}</td></tr>`; }).join('');
+  h+=pg.map(it=>{ const k=esc(it.key).replace(/'/g,'&#39;'); const hint=HP?hintPartsN(it.src,it.p):null;
+    return `<tr><td title="${it.title}">${it.name}</td>${HP?`<td class="tempoCell">${(hint&&hint.tempo)||''}</td><td class="hintCell">${(hint&&hint.light)||''}</td><td class="planCell">${(hint&&hint.plan)||''}</td>`:''}<td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="-100" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent=(this.value>0?'+':'')+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>${it.v>0?'+':''}${it.v}%</b></span></td><td>${nf.format(it.box)}${it.qty>0?` <span class="mute">/ ${nf.format(it.qty)}</span>`:''}</td></tr>`; }).join('');
   if(items.length>LT_PER) h+=Array.from({length:LT_PER-pg.length},()=>`<tr class="pad"><td colspan="${HP?6:3}"></td></tr>`).join('');
   if(!items.length) h+=`<tr><td colspan="${HP?6:3}" class="mute">Ничего не найдено</td></tr>`;
   h+=`</table>${items.length>LT_PER?pagerHtml(BT_PAGE,pages,items.length,'btPage'):''}</div>`;
@@ -787,13 +823,9 @@ async function setExcl(s,pid,v){ if(!LIVE())return; if(!v&&!confirm('Верну�
     else { if(v) await upsert(SRC[s].base,'purchase_excluded',[{product_id:pid,user_email:BA_AUTH.email()||null}],'product_id'); else await del(SRC[s].base,'purchase_excluded',`product_id=eq.${pid}`); }
   }catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
   v?EXCLS[s].add(pid):EXCLS[s].delete(pid); applyModes(); buildSources(); renderSet(); render(); }
-function buildSources(){
-  applyModes();
-  MODEL.ip=needBuild({...C.ip,set:SET.ip,cost:COST.ip,live:LIVE()}).map(p=>({...p,src:'ip',m:matrixIp(p.offer_id)}));
-  MODEL.ooo=needBuild({...C.ooo,set:SET.ooo,cost:COST.ooo,live:LIVE()}).map(p=>({...p,src:'ooo',m:matrixOoo(p.offer_id)}));
-  MODEL.wb=needBuild({...C.wb,set:SET.wb,cost:COST.wb,live:LIVE()}).map(p=>({...p,src:'wb',m:'m1'}));
-  combine();
-}
+const buildSrc=s=>needBuild({...C[s],set:SET[s],cost:COST[s],live:LIVE()}).map(p=>({...p,src:s,m:s==='wb'?'m1':(s==='ooo'?matrixOoo(p.offer_id):matrixIp(p.offer_id))}));
+function buildPartSources(srcs){ applyModes(); srcs.forEach(s=>{ MODEL[s]=buildSrc(s); }); }
+function buildSources(){ buildPartSources(SRCS); combine(); }
 async function setSave(){
   if(!HAS_PLAN){ document.getElementById('err').textContent='Нужен SQL purchase_needs_month — настройки пока не сохраняются.'; closeSet(); return; }
   if(!LIVE()){ closeSet(); return; }
