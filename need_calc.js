@@ -66,6 +66,7 @@ function needBuild({prod,dem,demAt,plans,needs,req,set,cost,month,live,hyb}){
   const iso=needIso(month), nDays=Math.round((nDate(iso.to)-nDate(iso.from))/864e5)+1, dts=needDaysTo(demAt,iso.from), P=needPlanFn(plans), H=hyb?needHybFn(hyb):null;
   const lt=set.lt, ok=c=>!lt[c]?.blocked, ds=Object.keys(lt).filter(c=>ok(c)).map(c=>needDays(lt[c])).filter(x=>x>0), Davg=ds.length?Math.round(ds.reduce((a,b)=>a+b,0)/ds.length):0;
   const boostOf=p=>{const v=set.boost['p:'+p.product_id];return Number(v!=null?v:set.boost[p.grp])||0;};
+  const modeOf=set.modeOf||(()=>'plan');   // методика спроса товара: 'plan' (план продаж, как раньше) | 'auto' (смесь 50/30/20, set.autoRate — шт/день)
   return prod.filter(p=>!(live&&set.excl.has(p.product_id))).map(p=>{
     const id=p.product_id, n=needs[id], base={iso,ag:n?.agreed_boxes??null,comment:n?.comment||'',cost:cost?.[id]??null};
     if(!(p.box_qty>0)) return {...p,...base,nobox:true,plan:live?(plans[month]?.[id]??null):(n?.plan_qty??null),planIso:null,tEnd:null,start:null,calc:null,manual:false,need:0,rows:[]};
@@ -78,16 +79,19 @@ function needBuild({prod,dem,demAt,plans,needs,req,set,cost,month,live,hyb}){
     const b=boostOf(p), k=1+b/100, dm=dem[id]||{}, rq=req[id]||{};
     const cls=[...new Set([...Object.keys(dm),...Object.keys(rq)])].filter(ok);
     const adsT=cls.reduce((s,c)=>s+(Number(dm[c]?.ads)||0),0);
-    const planIso=(H||P).sum(id,iso.from,nDays)*k, nod=!(adsT>0);
+    const mode=modeOf(p), autoRate=set.autoRate;
+    const dayD=d=>(mode==='auto'&&autoRate)?(Number(autoRate(id))||0):P.day(id,d);
+    const sumD=(a,n)=>{ if(H) return H.sum(id,a,n); let s=0; for(let i=0,d=a;i<n;i++,d=nAdd(d,1)) s+=dayD(d); return s; };
+    const planIso=sumD(iso.from,nDays)*k, nod=!(adsT>0);
     const parts=nod?[{c:null,sh:1,ads:0,now:cls.reduce((s,c)=>s+(dm[c]?.av||0)+(dm[c]?.tr||0)+(rq[c]||0)*p.box_qty,0),D:Davg}]
       :cls.map(c=>({c,sh:(Number(dm[c]?.ads)||0)/adsT,ads:Number(dm[c]?.ads)||0,now:(dm[c]?.av||0)+(dm[c]?.tr||0)+(rq[c]||0)*p.box_qty,D:lt[c]?needDays(lt[c]):Davg}));
-    const rows=parts.map(x=>{ const S=planIso*x.sh, tEnd=(H||P).sum(id,nAdd(iso.to,1),x.D)*k*x.sh, tSt=(H||P).sum(id,iso.from,x.D)*k*x.sh, sell=H?hyb.factAvg(id)*x.sh*dts:x.ads*dts;
+    const rows=parts.map(x=>{ const S=planIso*x.sh, tEnd=sumD(nAdd(iso.to,1),x.D)*k*x.sh, tSt=sumD(iso.from,x.D)*k*x.sh, sell=H?hyb.factAvg(id)*x.sh*dts:x.ads*dts;
       const start=dts>0?Math.max(x.now-sell,tSt):x.now, raw=S+tEnd-start; return {...x,S,tEnd,tSt,sell,start,raw,box:Math.max(0,Math.ceil(raw/p.box_qty-1e-9))}; });
     const T=f=>rows.reduce((s,r)=>s+r[f],0), calc=T('box');
     const stock=cls.reduce((s,c)=>s+(dm[c]?.av||0)+(dm[c]?.tr||0),0), reqQty=cls.reduce((s,c)=>s+(rq[c]||0),0)*p.box_qty;
     // ручная правка: сохранённый заказ не равен сохранённому расчёту (старые черновики — и не равен ему, округлённому вверх / до ближайшего)
     const scb=n?.calc_boxes==null?null:Number(n.calc_boxes), manual=n?.need_boxes!=null&&!(scb!=null&&(n.need_boxes===Math.ceil(scb-1e-9)||n.need_boxes===Math.round(scb)));
-    return {...p,...base,plan:plans[month]?.[id]??null,planIso,tEnd:T('tEnd'),tStart:T('tSt'),stock,reqQty,sell:T('sell'),dts,start:T('start'),calc,manual,need:manual?n.need_boxes:calc,boost:b,nodem:nod,carried:P.carried(nAddM(month,1)),rows,ads:adsT};
+    return {...p,...base,plan:plans[month]?.[id]??null,planIso,mode,tEnd:T('tEnd'),tStart:T('tSt'),stock,reqQty,sell:T('sell'),dts,start:T('start'),calc,manual,need:manual?n.need_boxes:calc,boost:b,nodem:nod,carried:P.carried(nAddM(month,1)),rows,ads:adsT};
   });
 }
 // группы товаров для повышения спроса — как в заявке и «Сводном отчёте»: свои группы по артикулу, иначе категория Ozon

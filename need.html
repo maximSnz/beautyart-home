@@ -132,6 +132,15 @@
  .sbody{padding:14px 22px 20px;overflow:auto}
  .sfoot{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px 18px;border-top:1px solid rgba(84,66,115,.12)}
  .ssec{margin:6px 0 18px}.ssec h4{margin:0 0 8px;font-weight:normal;font-size:1.08em;color:#544273}.ssec .hint{font-size:.85em;color:#94a3b8;margin:-4px 0 10px}
+ .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+ .mcard{border:2px solid rgba(84,66,115,.15);border-radius:14px;padding:12px 14px;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s;background:#fff}
+ .mcard:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(84,66,115,.12)}
+ .mcard.on{border-color:#E33D78;background:#fdf2f7;box-shadow:0 0 0 3px rgba(227,61,120,.12)}
+ .mcard.dis{cursor:default;opacity:.65}.mcard.dis:hover{transform:none;box-shadow:none}
+ .mcard .mt{color:#1C0D2E;font-size:1.05em}.mcard .md{font-size:.85em;color:#64748b;margin:4px 0 8px;line-height:1.35}
+ .mcard .mv{display:flex;gap:16px}.mcard .mv b{font-size:1.25em;color:#1C0D2E;font-weight:normal}.mcard .mv span{font-size:.8em;color:#94a3b8;display:block}
+ .mdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #cbd5e1;vertical-align:-2px;margin-right:6px}.mcard.on .mdot{border:4px solid #E33D78}
+ .card .dim{opacity:.5}
  .bmode{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.bmode input{flex:1;min-width:200px}
  table.bt{border-collapse:collapse;width:100%;font-size:.9em;table-layout:fixed}
  table.bt tr:not(:first-child){height:44px}table.bt tr.pad td{border-bottom-color:transparent}
@@ -268,6 +277,10 @@ const ddmm=s=>`${s.slice(8,10)}.${s.slice(5,7)}`;
 const S=(a,f)=>a.reduce((x,r)=>x+(Number(f(r))||0),0);
 const toInt=v=>{const n=Math.round(Number(String(v).replace(',','.')));return Number.isFinite(n)&&n>=0?n:0;};
 const norm=s=>String(s||'').trim().toUpperCase().replace(/М/g,'M').replace(/Х/g,'X').replace(/С/g,'S');
+const AUTO_W=[0.5,0.3,0.2];
+const keyOfMonday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return localISO(x);};
+const mskDay=n=>new Date(Date.now()+3*36e5+n*864e5).toISOString().slice(0,10);
+const addD=(s,n)=>nAdd(s,n);
 
 async function getAll(base,path){let out=[],off=0;const u=BASES[base].url,h=base==='ooo'?HD2:HD;
   for(;;){const r=await fetch(u+'/rest/v1/'+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:h});
@@ -284,7 +297,8 @@ async function patch(base,table,filter,body){const u=BASES[base].url,h=base==='o
 let MONTH=addMonth(ymOf(new Date()),1);
 let C={}, SET={}, MODEL={ip:[],ooo:[],wb:[]}, COST={ip:{},ooo:{},wb:{}}, PLAN={}, HAS_PLAN=false;
 let ITEMS=[], OPEN_SUP=new Set(), OPEN_ITEM=new Set(), F='all', Q='', MEMPART={};
-let SET_PART='m1|ozon', SET_SRC='ip', BT_MODE='grp', BT_Q='', LT_PAGE=0, MEMBOOST={}, PENDING=null;
+let SET_PART='m1|ozon', SET_SRC='ip', BT_MODE='grp', BT_Q='', BT_PAGE=0, LT_PAGE=0, MEMBOOST={}, PENDING=null;
+let BEST_W=[], WEEKQ={ip:{},ooo:{},wb:{}}, MIX={ip:{},ooo:{},wb:{}}, MODES={}, MODE_FORCE=null;
 
 async function go(){
   if(!await BA_AUTH.login(SUPABASE_URL,HD))return;
@@ -295,7 +309,7 @@ async function go(){
 }
 async function init(){
   document.getElementById('fseg').innerHTML=[['all','Все'],...PARTS.map(p=>[p.k,p.label])].map(([k,l])=>`<button class="btn2 ${F===k?'on':''}" data-f="${k}" onclick="setF('${k}')">${l}</button>`).join('');
-  try{ await checkPlan(); await loadBase(); await loadMonth(); }catch(e){ document.getElementById('err').textContent='Ошибка загрузки: '+e.message; }
+  try{ await checkPlan(); await loadBase(); await loadWeekly(); await loadMonth(); }catch(e){ document.getElementById('err').textContent='Ошибка загрузки: '+e.message; }
 }
 async function checkPlan(){ try{ await getAll('ip','purchase_needs_month?select=month&limit=1'); HAS_PLAN=true; }catch(e){ HAS_PLAN=false; } }
 async function loadBase(){
@@ -307,6 +321,25 @@ async function loadBase(){
   pi.forEach(c=>{ if(!(c.product_id in COST.ip)) COST.ip[c.product_id]=Number(c.cost); });
   po.forEach(c=>{ if(!(c.product_id in COST.ooo)) COST.ooo[c.product_id]=Number(c.cost); });
   pw.forEach(c=>{ if(!(c.chrt_id in COST.wb)) COST.wb[c.chrt_id]=Number(c.cost); });
+}
+// недельные продажи за 5 последних закрытых недель — для методики «смесь 50/30/20» (как в заявке, sales_plan_weeks)
+async function loadWeekly(){
+  BEST_W=[5,4,3,2,1].map(i=>addD(keyOfMonday(new Date()),-7*i));
+  WEEKQ={ip:{},ooo:{},wb:{}}; MIX={ip:{},ooo:{},wb:{}};
+  const inW=`week=in.(${BEST_W.map(w=>'"'+w+'"').join(',')})`;
+  const put=(src,rows)=>rows.forEach(r=>{ const o=WEEKQ[src][r.product_id]=WEEKQ[src][r.product_id]||{}; o[r.week]=Number(r.fact)||0; });
+  try{
+    const [qi,qo]=await Promise.all([
+      getAll('ip',`sales_plan_weeks?select=product_id,week,fact&metric=eq.qty&${inW}&order=product_id,week`),
+      getAll('ooo',`sales_plan_weeks?select=product_id,week,fact&metric=eq.qty&${inW}&order=product_id,week`)]);
+    put('ip',qi); put('ooo',qo);
+  }catch(e){}
+  try{
+    const wo=await getAll('ip',`wb_orders?select=srid,chrt_id,order_day&source=eq.feed&order_day=gte.${BEST_W[0]}&order_day=lte.${mskDay(-1)}&order=srid`);
+    wo.forEach(x=>{ if(x.chrt_id==null)return; const w=BEST_W.find(k=>x.order_day>=k&&x.order_day<addD(k,7)); if(!w)return;
+      const o=WEEKQ.wb[x.chrt_id]=WEEKQ.wb[x.chrt_id]||{}; o[w]=(o[w]||0)+1; });
+  }catch(e){}
+  SRCS.forEach(src=>Object.keys(WEEKQ[src]).forEach(id=>{ const q=WEEKQ[src][id]; MIX[src][id]=AUTO_W.reduce((s,w,i)=>s+w*(q[BEST_W[4-i]]||0),0); }));
 }
 async function loadMonth(){
   document.getElementById('err').textContent='';
@@ -327,15 +360,25 @@ async function loadMonth(){
   MODEL.wb=(needBuild({...cw,set:SET.wb,cost:COST.wb,live})||[]).map(p=>({...p,src:'wb',m:'m1'}));
   combine(); renderSet(); render();
 }
-// настройки единой таблицы: сроки (единые) + запреты/исключения по лицу + повышение спроса по части
+// настройки единой таблицы: сроки (единые) + запреты/исключения по лицу + повышение спроса и методика — по части
 function applySettings(){
   const s=(HAS_PLAN&&PLAN.settings)||null;
   if(s&&s.lead_times&&Object.keys(s.lead_times).length){ const LT=s.lead_times;
     SRCS.forEach(src=>{ const lt={}; Object.keys(LT).forEach(c=>{ lt[c]={...LT[c],blocked:(s.blocked?.[src]||[]).includes(c)}; }); SET[src].lt=lt; }); }
+  else SRCS.forEach(src=>{ const seed={}; (C[src]?.seedLt||[]).forEach(c=>{ seed[c.cluster]={...Object.fromEntries(NEED_LT_F.map(f=>[f,Number(c[f])||0])),target_days:Number(c.target_days)||0,blocked:!!c.blocked}; }); SET[src].lt=seed; });
   if(s&&s.excluded) SRCS.forEach(src=>{ SET[src].excl=new Set(s.excluded[src]||[]); });
   if(s&&s.boost) PARTS.forEach(p=>{ if(s.boost[p.k]) MEMBOOST[p.k]=s.boost[p.k]; });
+  MODES=(s&&s.modes)?{...s.modes}:{};
+  applyModes();
+}
+// методика спроса: 'plan' — план продаж (как раньше), 'auto' — смесь 50/30/20; MODE_FORCE — для показа итогов вариантов
+const partKeyOf=(src,p)=>src==='wb'?'m1|wb':(src==='ooo'?matrixOoo(p.offer_id):matrixIp(p.offer_id))+'|ozon';
+const modeFor=(src,p)=>(MODE_FORCE&&partKeyOf(src,p)===SET_PART)?MODE_FORCE:(MODES[partKeyOf(src,p)]||'plan');
+function applyModes(){
   const mergeBoost=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEach(p=>Object.assign(out,BOOST(p.k))); return out; };
   SET.ip.boost=mergeBoost('ip'); SET.ooo.boost=mergeBoost('ooo'); SET.wb.boost=mergeBoost('wb');
+  SET.ip.modeOf=p=>modeFor('ip',p); SET.ooo.modeOf=p=>modeFor('ooo',p); SET.wb.modeOf=p=>modeFor('wb',p);
+  SRCS.forEach(src=>{ SET[src].autoRate=id=>(Number(MIX[src]&&MIX[src][id])||0)/7; });
 }
 const SRCST=src=>C[src]?.status||null;
 const ST=()=>{ if(HAS_PLAN&&PLAN.status)return PLAN.status;
@@ -375,11 +418,24 @@ function combine(){
 function setF(f){ F=f; document.querySelectorAll('#fseg .btn2').forEach(b=>b.classList.toggle('on',b.dataset.f===f)); render(); }
 function toggleFlt(e){ e.stopPropagation(); document.getElementById('fPop').classList.toggle('on'); }
 document.addEventListener('click',e=>{ if(!e.target.closest('.fwrap')) document.getElementById('fPop').classList.remove('on'); });
-function vis(){ const q=Q.trim().toLowerCase();
-  return ITEMS.filter(it=>{ const parts=F==='all'?it.parts:it.parts.filter(p=>keyOf(p)===F); if(!parts.length)return false;
-    if(!q)return true; return (it.art||'').toLowerCase().includes(q)||(it.name||'').toLowerCase().includes(q); }); }
 const keyOf=p=>(p.src==='wb'?'m1|wb':p.m+'|ozon');
 const isOpen=n=>OPEN_ITEM.has(n);
+// итоги строки — по её частям (учитывает фильтр части и созданные заявки)
+const pU=(it,p,n)=>p.box_qty>0? n*p.box_qty/it.unit : n;
+function totOf(it){ const f=fn=>it.parts.reduce((s,p)=>s+fn(p),0);
+  return { plan:f(p=>p.planIso), tEnd:f(p=>p.tEnd), start:f(p=>p.start), calc:f(p=>pU(it,p,p.calc||0)), need:f(p=>pU(it,p,p.need||0)),
+    needQty:f(p=>(p.need||0)*(p.box_qty||0)), ag:it.parts.some(p=>p.ag!=null)?f(p=>pU(it,p,p.ag||0)):null,
+    qty:f(p=>(p.ag!=null?p.ag:p.need||0)*(p.box_qty||0)),
+    rub:f(p=>{const bc=p.cost==null?null:p.cost*p.box_qty;return bc==null?0:(p.ag!=null?p.ag:p.need||0)*bc;}) }; }
+// части, чьи заявки созданы: пока ничего не создано — списка и итогов нет; null — старый месяц без флагов → все товары
+const reqParts=()=>{ if(!PLAN.month) return new Set(); const b=PLAN.parts||{}; if(!Object.keys(b).length) return null;
+  const s=new Set(); PARTS.forEach(p=>{ if(b[p.k]&&b[p.k].created) s.add(p.k); }); return s; };
+function vis(){ const q=Q.trim().toLowerCase(), rp=reqParts();
+  return ITEMS.map(it=>{ let parts=it.parts; if(F!=='all') parts=parts.filter(p=>keyOf(p)===F);
+      if(rp) parts=parts.filter(p=>rp.has(keyOf(p))); return {...it,parts}; })
+    .filter(it=>{ if(!it.parts.length) return false; if(!q) return true;
+      return (it.art||'').toLowerCase().includes(q)||(it.name||'').toLowerCase().includes(q); })
+    .sort((a,b)=>(a.sup||'—').localeCompare(b.sup||'—','ru')||totOf(b).calc-totOf(a).calc||a.art.localeCompare(b.art)); }
 
 function render(){
   const st=ST(), stIdx=st?STAGES.findIndex(s=>s[0]===st):-1;
@@ -399,18 +455,20 @@ const madeAny=()=>PARTS.some(p=>made(p.k));
 const sentAll=()=>PARTS.every(p=>sent(p.k));
 
 function renderCards(){
-  const v=vis(), parts=v.flatMap(it=>it.parts.filter(p=>F==='all'||keyOf(p)===F));
-  const need=S(parts,p=>p.need||0), needQty=S(parts,p=>(p.need||0)*(p.box_qty||0));
-  const needR=S(parts,p=>{const bc=p.cost==null?null:p.cost*p.box_qty;return bc==null?0:(p.need||0)*bc;});
-  const calc=S(parts,p=>p.calc||0);
-  const agP=parts.filter(p=>p.ag!=null), ag=S(agP,p=>p.ag||0), agR=S(agP,p=>{const bc=p.cost==null?null:p.cost*p.box_qty;return bc==null?0:(p.ag||0)*bc;}), needAg=S(agP,p=>p.need||0);
-  const eff=agP.length&&needAg?Math.round(ag/needAg*100)+'%':'—';
+  const v=vis(), rp=reqParts(), noData=!PLAN.month||(rp&&rp.size===0);
+  const flat=v.flatMap(it=>it.parts.map(p=>({it,p}))), U=x=>pU(x.it,x.p,0), U2=(x,n)=>pU(x.it,x.p,n);
+  const calc=S(flat,x=>U2(x,x.p.calc||0)), need=S(flat,x=>U2(x,x.p.need||0)), needQty=S(flat,x=>(x.p.need||0)*(x.p.box_qty||0));
+  const needR=S(flat,x=>{const bc=x.p.cost==null?null:x.p.cost*x.p.box_qty;return bc==null?0:(x.p.need||0)*bc;});
+  const agF=flat.filter(x=>x.p.ag!=null), ag=S(agF,x=>U2(x,x.p.ag||0)), needAg=S(agF,x=>x.p.need||0);
+  const agR=S(agF,x=>{const bc=x.p.cost==null?null:x.p.cost*x.p.box_qty;return bc==null?0:(x.p.ag||0)*bc;});
+  const eff=agF.length&&needAg?Math.round(ag/needAg*100)+'%':'—';
+  const d=noData?'—':null;
   document.getElementById('cards').innerHTML=[
-    ['Расчёт, кор.',nf.format(calc)],
-    ['Заказ, кор. / шт',`${nf.format(need)} / ${nf0.format(needQty)}`],
-    ['Заказ, ₽',rub.format(needR)],
-    ['Согласовано, кор. / ₽',agP.length?`${nf.format(ag)} / ${rub.format(agR)}`:'—'],
-    ['Эффективность согласования',eff,'hl',agP.length?`согласовано ${nf.format(ag)} из ${nf.format(needAg)} кор. заказа`:'появится, когда закупщик внесёт согласованное']
+    ['Расчёт, кор.',d||nf.format(calc)],
+    ['Заказ, кор. / шт',noData?'—':`${nf.format(need)} / ${nf0.format(needQty)}`],
+    ['Заказ, ₽',noData?'—':rub.format(needR)],
+    ['Согласовано, кор. / ₽',agF.length?`${nf.format(ag)} / ${rub.format(agR)}`:'—'],
+    ['Эффективность согласования',eff,'hl',agF.length?`согласовано ${nf.format(ag)} из ${nf.format(needAg)} кор. заказа`:(noData?'заявки ещё не созданы':'появится, когда закупщик внесёт согласованное')]
   ].map(([l,x,c,t])=>`<div class="card ${c||''}"${t?` data-ct title="${t}"`:''}><div class="l">${l}</div><div class="v">${x}</div></div>`).join('');
 }
 
@@ -422,23 +480,23 @@ function renderT1(){
     <thead><tr><th rowspan="2" class="sub">Товар</th><th colspan="4" class="mhead sep">Расчёт потребности</th><th colspan="3" class="mhead sep">Потребность</th><th class="whead sep" colspan="2">Закупщик</th><th rowspan="2" class="sub sep n">Сумма, ₽</th></tr>
     <tr><th class="sub sep n">План, шт</th><th class="sub n">Запас на конец, шт</th><th class="sub n">Запас на начало, шт</th><th class="sub n">В коробе, шт</th>
       <th class="sub sep n">Расчёт, кор.</th><th class="sub n">Заказ, кор.</th><th class="sub n">Заказ, шт</th><th class="wsub sep n">Согласовано, кор.</th><th class="wsub">Комментарий</th></tr></thead><tbody>`;
-  if(!v.length) h+=`<tr><td colspan="11" class="mute">Нет товаров</td></tr>`;
+  if(!v.length){ const rp=reqParts(); h+=`<tr><td colspan="11" class="mute">${(!PLAN.month||(rp&&rp.size===0))?'Заявки ещё не созданы — расчёт и заказ появятся после «Создать заявку»':'Нет товаров'}</td></tr>`; }
   const sups=[...new Set(v.map(it=>it.sup||'—'))].sort((a,b)=>a.localeCompare(b,'ru'));
   sups.forEach(sup=>{
-    const list=v.filter(it=>(it.sup||'—')===sup), open=OPEN_SUP.has(sup)||!!Q.trim();
-    const gNeed=S(list,it=>it.need), gCalc=S(list,it=>it.calc), gRub=S(list,it=>it.rub);
+    const list=v.filter(it=>(it.sup||'—')===sup).map(it=>({it,t:totOf(it)})), open=OPEN_SUP.has(sup)||!!Q.trim();
+    const gNeed=S(list,x=>x.t.need), gCalc=S(list,x=>x.t.calc), gRub=S(list,x=>x.t.rub);
     h+=`<tr class="mgroup" onclick="toggleSup('${esc(sup).replace(/'/g,'&#39;')}')"><td colspan="11"><span class="tg">${open?'▾':'▸'}</span>${esc(sup)} — ${list.length} тов. · расчёт ${nf.format(gCalc)} кор. · заказ ${nf.format(gNeed)} кор. · ${rub.format(gRub)} ₽</td></tr>`;
     if(!open)return;
-    list.forEach(it=>{
+    list.forEach(({it,t})=>{
       const op=isOpen(it.key), box=(it.parts.find(p=>p.box_qty>0)?.box_qty)||0;
       const fmt=x=>x==null?'<span class="mute">—</span>':nf.format(x);
       h+=`<tr class="prow" onclick="toggleItem('${esc(it.key).replace(/'/g,'&#39;')}')"><td><span class="tg" style="display:inline-block;width:16px">${op?'▾':'▸'}</span><b>${esc(it.art)}</b><div class="pname">${esc(it.name)}${[...it.mgr].length>1?' · Илья/Ольга':''}</div></td>
-        <td class="n sep">${fmt(it.plan)}</td><td class="n">${fmt(it.tEnd)}</td><td class="n">${fmt(it.start)}</td><td class="n">${box||''}</td>
-        <td class="n sep">${fmt(it.calc)}</td><td class="n"><b>${nf.format(it.need)}</b></td><td class="n mute">${nf0.format(it.needQty)}</td>
-        <td class="n sep">${it.ag==null?'<span class="mute">—</span>':'<b>'+nf.format(it.ag)+'</b>'}</td><td></td>
-        <td class="n sep">${it.rub?rub.format(it.rub):'<span class="mute">—</span>'}</td></tr>`;
+        <td class="n sep">${fmt(t.plan)}</td><td class="n">${fmt(t.tEnd)}</td><td class="n">${fmt(t.start)}</td><td class="n">${box||''}</td>
+        <td class="n sep">${fmt(t.calc)}</td><td class="n"><b>${nf.format(t.need)}</b></td><td class="n mute">${nf0.format(t.needQty)}</td>
+        <td class="n sep">${t.ag==null?'<span class="mute">—</span>':'<b>'+nf.format(t.ag)+'</b>'}</td><td></td>
+        <td class="n sep">${t.rub?rub.format(t.rub):'<span class="mute">—</span>'}</td></tr>`;
       if(!op)return;
-      it.parts.filter(p=>F==='all'||keyOf(p)===F).forEach(p=>{
+      it.parts.forEach(p=>{
         const bc=p.cost==null?null:p.cost*p.box_qty, rubP=bc==null?0:(p.ag!=null?p.ag:p.need||0)*bc;
         h+=`<tr class="sub"><td>${srcTag(p)} <span class="mute">${esc(p.offer_id)}</span></td>
           <td class="n sep">${fmt(p.planIso)}</td><td class="n">${fmt(p.tEnd)}</td><td class="n">${fmt(p.start)}</td><td class="n">${p.box_qty>0?p.box_qty:''}</td>
@@ -459,14 +517,14 @@ function toggleItem(k){ OPEN_ITEM.has(k)?OPEN_ITEM.delete(k):OPEN_ITEM.add(k); r
 let SUP_LIST=[];
 function renderSup(){
   const by={};
-  ITEMS.forEach(it=>{ const s=it.sup||'—'; if(!(it.qty>0))return; const o=by[s]||(by[s]={k:0,u:0,r:0,ag:false}); o.k+=it.need; o.u+=it.needQty; o.r+=it.rub; if(it.ag!=null)o.ag=true; });
+  vis().forEach(it=>{ const t=totOf(it), s=it.sup||'—'; if(!(t.qty>0))return; const o=by[s]||(by[s]={k:0,u:0,r:0,ag:false}); o.k+=t.need; o.u+=t.needQty; o.r+=t.rub; if(t.ag!=null)o.ag=true; });
   SUP_LIST=Object.entries(by).sort((a,b)=>b[1].r-a[1].r);
   document.getElementById('sup').innerHTML=SUP_LIST.map(([s,o],i)=>`<div class="card" title="Скачать Excel" onclick="exportSup(${i})"><div class="l">${esc(s)} · ${o.ag?'согласовано':'заказ'} ⬇</div><div class="v">${rub.format(o.r)} ₽</div><div class="l">${nf.format(o.k)} кор. · ${nf0.format(o.u)} шт</div></div>`).join('')||'<div class="mute">Нет заказа</div>';
 }
 function exportSup(i){
   const [sup]=SUP_LIST[i]||[]; if(!sup)return;
   if(!window.XLSX){ document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
-  const rows=ITEMS.filter(it=>it.sup===sup&&it.need>0).sort((a,b)=>a.art.localeCompare(b.art)).map(it=>[it.art,it.name||'',it.needQty,it.need]);
+  const rows=vis().filter(it=>it.sup===sup).map(it=>({it,t:totOf(it)})).filter(x=>x.t.need>0).sort((a,b)=>a.it.art.localeCompare(b.it.art)).map(({it,t})=>[it.art,it.name||'',t.needQty,t.need]);
   const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]);
   ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}];
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Заказ');
@@ -549,48 +607,67 @@ function openSet(){ document.getElementById('setModal').classList.add('on'); ren
 function openSetFor(k){ SET_PART=k; PENDING=k; openSet(); }
 function closeSet(){ document.getElementById('setModal').classList.remove('on'); PENDING=null; }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSet(); });
-function setPart(k){ SET_PART=k; renderSet(); }
-function setSrc(k){ SET_SRC=k; renderSet(); }
-function setBT(m){ BT_MODE=m; renderSet(); }
-function setBTQ(v){ BT_Q=v; if(String(v).trim())BT_MODE='prod'; renderSet(); const i=document.getElementById('btq'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } }
+function setPart(k){ SET_PART=k; BT_PAGE=0; renderSet(); }
+function setSrc(k){ SET_SRC=k; LT_PAGE=0; renderSet(); }
+function setBT(m){ BT_MODE=m; BT_PAGE=0; renderSet(); }
+function setBTQ(v){ BT_Q=v; BT_PAGE=0; if(String(v).trim())BT_MODE='prod'; renderSet(); const i=document.getElementById('btq'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } }
 function pagerHtml(pg,pages,total,fn){ const nums=Array.from({length:pages},(_,i)=>i).filter(i=>pages<=9||i===0||i===pages-1||Math.abs(i-pg)<=2); let prev=-1;
-  return `<div class="pager"><button ${pg?'':'disabled'} onclick="${fn}(${pg-1})">‹</button>${nums.map(i=>{const gap=i-prev>1?'<span>…</span>':''; prev=i; return gap+`<button class="${i===pg?'on':''}" onclick="${fn}(${i})">${i+1}</button>`;}).join('')}<button ${pg<pages-1?'':'disabled'} onclick="${fn}(${pg+1})">›</button><span>${pg*5+1}–${Math.min(total,(pg+1)*5)} из ${total}</span></div>`; }
+  return `<div class="pager"><button ${pg?'':'disabled'} onclick="${fn}(${pg-1})" title="Назад">‹</button>${nums.map(i=>{const gap=i-prev>1?'<span>…</span>':''; prev=i; return gap+`<button class="${i===pg?'on':''}" onclick="${fn}(${i})">${i+1}</button>`;}).join('')}<button ${pg<pages-1?'':'disabled'} onclick="${fn}(${pg+1})" title="Вперёд">›</button><span>${pg*LT_PER+1}–${Math.min(total,(pg+1)*LT_PER)} из ${total}</span></div>`; }
 function ltPage(i){ LT_PAGE=i; renderSet(); }
+function btPage(i){ BT_PAGE=i; renderSet(); }
 const LT_PER=5;
+function setMode(k){ if(!LIVE())return; MODES[SET_PART]=k; buildSources(); renderSet(); render(); }
+// итоги по методике (только по части SET_PART) — для карточек вариантов
+function modeTotals(){ const out={};
+  for(const k of ['plan','auto']){ MODE_FORCE=k; buildSources(); let box=0;
+    SRCS.forEach(src=>MODEL[src].forEach(p=>{ if(partKeyOf(src,p)===SET_PART) box+=(p.calc||0); })); out[k]={box}; }
+  MODE_FORCE=null; buildSources(); return out; }
+function modeHtml(){
+  const live=LIVE(), md=MODES[SET_PART]||'plan', tot=live?modeTotals():null;
+  const M=[['plan','По плану продаж','План ISO-месяца: план своего календарного месяца ÷ эфф. дни (выходной ×0,7). Как сейчас.'],
+           ['auto','Смесь трёх недель 50/30/20','50% последней закрытой недели + 30% предыдущей + 20% двухнедельной давности — как автовыбор в заявке.']];
+  return `<div class="ssec"><h4>Методика расчёта — ${PARTS.find(p=>p.k===SET_PART).label}</h4><div class="modes">`
+    + M.map(([k,t,d])=>`<div class="mcard${k===md?' on':''}${live?'':' dis'}" ${live&&k!==md?`onclick="setMode('${k}')"`:''}><div class="mt"><span class="mdot"></span>${t}</div><div class="md">${d}</div>${tot?`<div class="mv"><div><b>${nf.format(tot[k].box)}</b><span>коробов</span></div></div>`:''}</div>`).join('')
+    + `</div></div>`;
+}
 function renderSet(){
   const m=document.getElementById('setModal'); if(!m.classList.contains('on'))return;
   const st=ST(); document.getElementById('setSaveBtn').style.display=LIVE()?'':'none';
   document.getElementById('setSub').innerHTML=(st&&st!=='draft')?'🔒 только просмотр — потребность отправлена':(HAS_PLAN?'':'⚠️ нужен SQL purchase_needs_month — настройки сохраним после');
   let h='';
   // Чей расчёт
-  h+=`<div class="ssec"><h4>Чей расчёт</h4><div class="bmode">${PARTS.map(p=>`<button class="btn2 ${SET_PART===p.k?'on':''}" onclick="setPart('${p.k}')">${p.label}</button>`).join('')}<span class="mute" style="font-size:.85em">— настройки влияют только на товары этого менеджера и площадки</span></div></div>`;
+  h+=`<div class="ssec"><h4>Чей расчёт</h4><div class="bmode">${PARTS.map(p=>`<button class="btn2 ${SET_PART===p.k?'on':''}" onclick="setPart('${p.k}')">${p.label}</button>`).join('')}<span class="mute" style="font-size:.85em">— настройки влияют только на товары этой части</span></div></div>`;
+  // Методика расчёта (по части)
+  h+=modeHtml();
   // Повышение спроса (по части)
   h+=boostHtml();
-  // Лицо для сроков-запретов-исключений
-  h+=`<div class="ssec"><div class="sseg">${SRCS.map(s=>`<button class="btn2 ${SET_SRC===s?'on':''}" onclick="setSrc('${s}')">${SRC[s].name}</button>`).join('')}</div>`;
-  // Сроки — единые (редактируем по лицу, но набор общий)
-  h+=`<h4>Сроки реализации — единые для всех лиц</h4><div class="hint">Этапы поставки задаются один раз; ниже галочка 🚫 — запрет заказа в кластер <b>только для «${SRC[SET_SRC].name}»</b>.</div><div style="overflow-x:auto">${ltHtml()}</div>`;
-  // Запрещённые кластеры лица
+  // Сроки / запреты / исключения — по лицу
+  h+=`<div class="ssec"><h4>Сроки, запреты и исключения — по лицу</h4><div class="sseg">${SRCS.map(s=>`<button class="btn2 ${SET_SRC===s?'on':''}" onclick="setSrc('${s}')">${SRC[s].name}</button>`).join('')}</div>`;
+  h+=`<h4 style="font-size:1.02em">Сроки реализации — единые для всех лиц</h4><div class="hint">Этапы поставки задаются один раз; 🚫 — запрет заказа в кластер только для «${SRC[SET_SRC].name}».</div>${ltHtml()}`;
   const banned=ltClusters().filter(c=>blocked(SET_SRC,c));
-  h+=`<h4>🚫 Заказ запрещён — ${SRC[SET_SRC].name}</h4><div class="chips">${banned.length?banned.map(c=>`<span class="chip">${esc(c)}<button title="Разрешить" onclick="setBlocked('${esc(c).replace(/'/g,'&#39;')}',false)">✕</button></span>`).join(''):'<span class="mute">нет</span>'}</div></div>`;
+  h+=`<h4 style="font-size:1.02em">🚫 Заказ запрещён — ${SRC[SET_SRC].name}</h4><div class="chips">${banned.length?banned.map(c=>`<span class="chip">${esc(c)}<button title="Разрешить" onclick="setBlocked('${esc(c).replace(/'/g,'&#39;')}',false)">✕</button></span>`).join(''):'<span class="mute">нет</span>'}</div></div>`;
   // Исключённые товары (по лицу)
   h+=`<div class="ssec"><h4>🚫 Товары не заказываем — ${SRC[SET_SRC].name}</h4>`+exclHtml()+`</div>`;
   document.getElementById('lt').innerHTML=h;
 }
 function boostHtml(){
-  const live=LIVE(), bo=BOOST(SET_PART);
-  const prod=MODEL[PARTS.find(p=>p.k===SET_PART).srcs[0]].concat(PARTS.find(p=>p.k===SET_PART).srcs[1]?MODEL[PARTS.find(p=>p.k===SET_PART).srcs[1]]:[]);
+  const live=LIVE(), bo=BOOST(SET_PART), P=PARTS.find(p=>p.k===SET_PART);
+  const prod=[].concat(...P.srcs.map(s=>MODEL[s].filter(p=>partKeyOf(s,p)===SET_PART)));
   const byG={}; prod.forEach(p=>{ const g=p.grp||'Без категории'; (byG[g]=byG[g]||[]).push(p); });
   let items;
-  if(BT_MODE==='grp') items=Object.keys(byG).sort((a,b)=>S(byG[b],p=>p.calc||0)-S(byG[a],p=>p.calc||0)||a.localeCompare(b,'ru')).map(g=>({key:g,name:esc(g),title:'',v:Number(bo[g])||0,box:S(byG[g],p=>p.calc||0)}));
+  if(BT_MODE==='grp') items=Object.keys(byG).sort((a,b)=>a.localeCompare(b,'ru')).map(g=>({key:g,name:esc(g),title:'',v:Number(bo[g])||0,box:S(byG[g],p=>p.calc||0)}));
   else{ const q=BT_Q.trim().toLowerCase();
-    items=prod.filter(p=>!q||(p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q)).sort((a,b)=>(b.calc||0)-(a.calc||0)||a.offer_id.localeCompare(b.offer_id))
-      .map(p=>{ const own=bo['p:'+p.product_id]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&bo[p.grp]?` <span class="mute">· группа +${bo[p.grp]}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0}; }); }
-  let h=`<div class="ssec"><h4>Повышение спроса — ${PARTS.find(p=>p.k===SET_PART).label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div><table class="bt"><colgroup><col style="width:40%"><col style="width:45%"><col style="width:15%"></colgroup><tr><th>${BT_MODE==='grp'?'Группа товаров':'Товар'}</th><th>Повышение спроса</th><th>Коробов</th></tr>`;
-  if(!items.length)h+=`<tr><td colspan="3" class="mute">Ничего не найдено</td></tr>`;
-  h+=items.slice(0,40).map(it=>{ const k=esc(it.key).replace(/'/g,'&#39;');
-    return `<tr><td title="${it.title}">${it.name}</td><td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="0" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent='+'+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>+${it.v}%</b></span></td><td>${nf.format(it.box)}</td></tr>`; }).join('');
-  h+=`</table>${items.length>40?`<div class="note">показаны первые 40 из ${items.length} — уточните поиском</div>`:''}</div>`;
+    items=prod.filter(p=>!q||(p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))
+      .sort((a,b)=>String(a.offer_id||'').localeCompare(String(b.offer_id||''))||(a.product_id-b.product_id))
+      .map(p=>{ const own=bo['p:'+p.product_id], gv=bo[p.grp]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&gv?` <span class="mute">· группа ${gv>0?'+':''}${gv}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0}; }); }
+  const pages=Math.max(1,Math.ceil(items.length/LT_PER)); BT_PAGE=Math.min(Math.max(0,BT_PAGE),pages-1);
+  const pg=items.slice(BT_PAGE*LT_PER,BT_PAGE*LT_PER+LT_PER);
+  let h=`<div class="ssec"><h4>Повышение спроса — ${P.label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div><table class="bt"><colgroup><col style="width:40%"><col style="width:45%"><col style="width:15%"></colgroup><tr><th>${BT_MODE==='grp'?'Группа товаров':'Товар'}</th><th>Корректировка спроса, %</th><th>Коробов</th></tr>`;
+  h+=pg.map(it=>{ const k=esc(it.key).replace(/'/g,'&#39;');
+    return `<tr><td title="${it.title}">${it.name}</td><td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="-100" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent=(this.value>0?'+':'')+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>${it.v>0?'+':''}${it.v}%</b></span></td><td>${nf.format(it.box)}</td></tr>`; }).join('');
+  if(items.length>LT_PER) h+=Array.from({length:LT_PER-pg.length},()=>'<tr class="pad"><td colspan="3"></td></tr>').join('');
+  if(!items.length) h+=`<tr><td colspan="3" class="mute">Ничего не найдено</td></tr>`;
+  h+=`</table>${items.length>LT_PER?pagerHtml(BT_PAGE,pages,items.length,'btPage'):''}</div>`;
   return h;
 }
 const ltClusters=()=>{ const used=new Set(); SRCS.forEach(s=>Object.keys(C[s]?.dem||{}).forEach(pid=>Object.keys(C[s].dem[pid]).forEach(c=>used.add(c))));
@@ -599,14 +676,19 @@ const blocked=(s,c)=>SRC[s].wb?false:(SET[s]?.lt?.[c]?.blocked||(HAS_PLAN&&PLAN.
 function ltHtml(){
   const live=LIVE(), LT_F=NEED_LT_F, LT_H=['Форс-мажор','Согласование','Поставщик → ФФ','Сборка на ФФ','ФФ → Ozon','Приёмка'];
   const clusters=ltClusters();
-  let h=`<table class="lt2"><colgroup><col style="width:20%">${LT_F.map(()=>'<col style="width:9%">').join('')}<col style="width:9%"><col style="width:10%"><col style="width:6%"></colgroup>
+  const pages=Math.max(1,Math.ceil(clusters.length/LT_PER)); LT_PAGE=Math.min(Math.max(0,LT_PAGE),pages-1);
+  const page=clusters.slice(LT_PAGE*LT_PER,LT_PAGE*LT_PER+LT_PER);
+  let h=`<div style="overflow-x:auto"><table class="lt2"><colgroup><col style="width:20%">${LT_F.map(()=>'<col style="width:9%">').join('')}<col style="width:9%"><col style="width:10%"><col style="width:6%"></colgroup>
     <thead><tr><th rowspan="2">Кластер</th><th class="grp vs" colspan="6">Этапы поставки</th><th class="grp vs" colspan="2">Расчёт</th><th class="vs" rowspan="2">🚫</th></tr>
     <tr>${LT_H.map((x,i)=>`<th${i?'':' class="vs"'}>${x}<span class="u">дн</span></th>`).join('')}<th class="vs">Покрытие<span class="u">дн</span></th><th>Запас<span class="u">дн</span></th></tr></thead><tbody>`;
   if(!clusters.length) h+=`<tr><td colspan="10" class="mute">Нет данных о кластерах</td></tr>`;
-  clusters.forEach(c=>{ const r=SET[SET_SRC]?.lt?.[c]||SET.ip?.lt?.[c]; const ce=esc(c).replace(/'/g,'&#39;');
+  page.forEach(c=>{ const r=SET[SET_SRC]?.lt?.[c]||SET.ip?.lt?.[c]; const ce=esc(c).replace(/'/g,'&#39;');
     const inp=f=>live?`<input class="num" type="number" min="0" step="1" value="${r?.[f]??0}" onchange="setLT('${ce}','${f}',this.value)">`:(r?.[f]??0);
     h+=`<tr><td>${esc(c)}</td>${LT_F.map((f,i)=>`<td${i?'':' class="vs"'}>${r?inp(f):'<span class="mute">—</span>'}</td>`).join('')}<td class="vs"><span class="cov">${r?needCov(r):'—'}</span></td><td>${r?inp('target_days'):'—'}</td><td class="vs">${live?`<button class="ban" title="Запретить заказ в кластер для «${SRC[SET_SRC].name}»" onclick="setBlocked('${ce}',true)">🚫</button>`:''}</td></tr>`; });
-  return h+'</tbody></table>';
+  if(clusters.length>LT_PER) for(let k=page.length;k<LT_PER;k++) h+=`<tr class="pad"><td colspan="10"></td></tr>`;
+  h+='</tbody></table></div>';
+  if(clusters.length>LT_PER) h+=pagerHtml(LT_PAGE,pages,clusters.length,'ltPage');
+  return h;
 }
 function exclHtml(){
   const live=LIVE(); const ex=EXCL(SET_SRC);
@@ -618,13 +700,12 @@ function xSearch(q){ const el=document.getElementById('xres'); q=String(q||'').t
   const ex=EXCL(SET_SRC);
   const hits=MODEL[SET_SRC].filter(p=>!ex.has(p.product_id)&&((p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))).slice(0,8);
   el.innerHTML=hits.length?hits.map(p=>`<div class="xi" onclick="setExcl('${SET_SRC}',${p.product_id},true)"><b>${esc(p.offer_id)}</b> <span>${esc(p.name)}</span></div>`).join(''):'<div class="xi mute">Ничего не найдено</div>'; }
-function setBoost(k,v){ if(!LIVE())return; v=Math.min(100,Math.max(0,Math.round(toInt(v)/5)*5)); const b={...BOOST(SET_PART)}; if(v)b[k]=v; else delete b[k]; MEMBOOST[SET_PART]=b; buildSources(); renderSet(); render(); }
+function setBoost(k,v){ if(!LIVE())return; v=Math.max(-100,Math.min(100,Math.round((Number(v)||0)/5)*5)); const b={...BOOST(SET_PART)}; if(v)b[k]=v; else delete b[k]; MEMBOOST[SET_PART]=b; buildSources(); renderSet(); render(); }
 function setLT(c,f,v){ if(!LIVE())return; SRCS.forEach(s=>{ const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r[f]=toInt(v); }); buildSources(); renderSet(); render(); }
 function setBlocked(c,v){ if(!LIVE())return; const s=SET_SRC; if(SRC[s].wb)return; const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r.blocked=!!v; buildSources(); renderSet(); render(); }
 function setExcl(s,pid,v){ if(!LIVE())return; const ex=SET[s].excl; if(!v&&!confirm('Вернуть в расчёт?'))return; v?ex.add(pid):ex.delete(pid); buildSources(); renderSet(); render(); }
 function buildSources(){
-  const mergeBoost=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEach(p=>Object.assign(out,BOOST(p.k))); return out; };
-  SET.ip.boost=mergeBoost('ip'); SET.ooo.boost=mergeBoost('ooo'); SET.wb.boost=mergeBoost('wb');
+  applyModes();
   MODEL.ip=needBuild({...C.ip,set:SET.ip,cost:COST.ip,live:LIVE()}).map(p=>({...p,src:'ip',m:matrixIp(p.offer_id)}));
   MODEL.ooo=needBuild({...C.ooo,set:SET.ooo,cost:COST.ooo,live:LIVE()}).map(p=>({...p,src:'ooo',m:matrixOoo(p.offer_id)}));
   MODEL.wb=needBuild({...C.wb,set:SET.wb,cost:COST.wb,live:LIVE()}).map(p=>({...p,src:'wb',m:'m1'}));
@@ -635,6 +716,7 @@ async function setSave(){
   if(!LIVE()){ closeSet(); return; }
   try{
     const settings={lead_times:unifiedLT(), boost:Object.fromEntries(PARTS.map(p=>[p.k,BOOST(p.k)])),
+      modes:{...MODES},
       blocked:Object.fromEntries(SRCS.map(s=>[s,ltClusters().filter(c=>blocked(s,c))])),
       excluded:Object.fromEntries(SRCS.map(s=>[s,[...EXCL(s)]]))};
     const parts={...(PLAN.parts||{})};
