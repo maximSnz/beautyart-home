@@ -148,6 +148,24 @@
  table.bt th{font-weight:normal;color:#544273;background:rgba(120,166,199,.1);padding:6px 8px;text-align:center;border-bottom:1px dashed #cbd5e1}
  table.bt th:first-child,table.bt td:first-child{text-align:left}table.bt td{padding:4px 8px;border-bottom:1px dashed rgba(84,66,115,.12);text-align:center}
  .bsl{display:inline-flex;align-items:center;gap:6px}.bsl input[type=range]{width:200px;accent-color:#E33D78}.bsl button{width:22px;height:24px;padding:0;border-radius:6px;background:#fff;color:#544273;border:1px solid rgba(84,66,115,.3);cursor:pointer}.bsl button:disabled,.bsl input:disabled{opacity:.4;cursor:default}.bsl b{font-weight:normal;min-width:44px;text-align:right;color:#1C0D2E}
+ /* светофор и темп в «Повышении спроса» — как в заявке (21.12.2026) */
+ table.bt td.tempoCell,table.bt td.hintCell{font-size:.82em;line-height:1.5;text-align:left;padding:6px 8px}
+ table.bt td.tempoCell .hr{display:flex;align-items:center;gap:7px;white-space:nowrap;margin:2px 0}
+ table.bt td.tempoCell .hrl{width:38px;color:#94a3b8;font-variant-numeric:tabular-nums}
+ table.bt td.tempoCell .hrate{width:58px;padding:1px 4px;border:1px solid rgba(84,66,115,.25);border-radius:6px;text-align:right;font:inherit;font-size:1.05em;color:#1C0D2E;background:#fff}
+ table.bt td.tempoCell .hrate.locked{background:#f4f5f8;color:#544273;cursor:default}
+ table.bt td.hintCell .hr{display:flex;justify-content:center;align-items:center;margin:2px 0}
+ table.bt td.planCell{font-variant-numeric:tabular-nums}
+ table.bt td.planCell .hsup{cursor:help}
+ table.bt th .hleg{display:block;font-size:.8em;color:#94a3b8;font-weight:normal;margin-top:3px;white-space:nowrap}
+ table.bt td.hintCell .hchip{display:inline-flex;align-items:center;gap:6px;padding:2px 5px;border-radius:6px;cursor:help;transition:transform .18s,filter .18s,background .18s}
+ table.bt td.hintCell .hchip:hover{transform:translateY(-1px);filter:brightness(1.06)}
+ table.bt td.hintCell .hchip .tl{display:inline-flex;gap:3px}
+ table.bt td.hintCell .hchip .tl i{width:8px;height:8px;border-radius:50%;background:rgba(84,66,115,.18);transition:background .2s,box-shadow .2s,transform .2s}
+ table.bt td.hintCell .hchip:hover .tl i{transform:scale(1.12)}
+ table.bt td.hintCell .hchip .tl i.g.on{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.16)}
+ table.bt td.hintCell .hchip .tl i.y.on{background:#eab308;box-shadow:0 0 0 2px rgba(234,179,8,.18)}
+ table.bt td.hintCell .hchip .tl i.r.on{background:#E33D78;box-shadow:0 0 0 2px rgba(227,61,120,.16)}
  table.lt2{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:1100px}
  table.lt2 th{font-weight:normal;font-size:.82em;color:#544273;padding:6px 8px;text-align:center;vertical-align:middle;line-height:1.15;background:rgba(120,166,199,.1);border-bottom:1px dashed #cbd5e1}
  table.lt2 td{padding:5px 6px;border-bottom:1px dashed rgba(84,66,115,.12);text-align:center}table.lt2 td:first-child{text-align:left}
@@ -299,6 +317,8 @@ let C={}, SET={}, MODEL={ip:[],ooo:[],wb:[]}, COST={ip:{},ooo:{},wb:{}}, PLAN={}
 let ITEMS=[], OPEN_SUP=new Set(), OPEN_ITEM=new Set(), F='all', Q='', MEMPART={};
 let SET_PART='m1|ozon', SET_SRC='ip', BT_MODE='grp', BT_Q='', BT_PAGE=0, LT_PAGE=0, MEMBOOST={}, PENDING=null;
 let BEST_W=[], WEEKQ={ip:{},ooo:{},wb:{}}, MIX={ip:{},ooo:{},wb:{}}, MODES={}, MODE_FORCE=null;
+let EXCLS={ip:new Set(),ooo:new Set(),wb:new Set()}, HAS_EXCL={ip:false,ooo:false,wb:false};
+let WLINES={ip:new Map(),ooo:new Map()}, RATES={}, EFFC={};   // заявки прошлых недель по кластерам (для светофора) и ручные темпы
 
 async function go(){
   if(!await BA_AUTH.login(SUPABASE_URL,HD))return;
@@ -309,9 +329,19 @@ async function go(){
 }
 async function init(){
   document.getElementById('fseg').innerHTML=[['all','Все'],...PARTS.map(p=>[p.k,p.label])].map(([k,l])=>`<button class="btn2 ${F===k?'on':''}" data-f="${k}" onclick="setF('${k}')">${l}</button>`).join('');
-  try{ await checkPlan(); await loadBase(); await loadWeekly(); await loadMonth(); }catch(e){ document.getElementById('err').textContent='Ошибка загрузки: '+e.message; }
+  try{ await checkPlan(); await loadBase(); await loadExcl(); await loadWeekly(); await loadWlines(); await loadMonth(); }catch(e){ document.getElementById('err').textContent='Ошибка загрузки: '+e.message; }
 }
 async function checkPlan(){ try{ await getAll('ip','purchase_needs_month?select=month&limit=1'); HAS_PLAN=true; }catch(e){ HAS_PLAN=false; } }
+// исключённые товары — те же справочники, что у страниц заявок (Ozon — purchase_excluded в базе лица, WB — wb_purchase_excluded в базе ИП)
+async function loadExcl(){
+  EXCLS={ip:new Set(),ooo:new Set(),wb:new Set()}; HAS_EXCL={ip:false,ooo:false,wb:false};
+  try{ (await getAll('ip','purchase_excluded?select=product_id&order=product_id')).forEach(x=>EXCLS.ip.add(x.product_id)); HAS_EXCL.ip=true; }catch(e){}
+  try{ (await getAll('ooo','purchase_excluded?select=product_id&order=product_id')).forEach(x=>EXCLS.ooo.add(x.product_id)); HAS_EXCL.ooo=true; }catch(e){}
+  try{ (await getAll('ip','wb_purchase_excluded?select=chrt_id&order=chrt_id')).forEach(x=>EXCLS.wb.add(x.chrt_id)); HAS_EXCL.wb=true; }catch(e){}
+}
+async function del(base,table,filter){ const u=BASES[base].url,h=base==='ooo'?HD2:HD;
+  const r=await fetch(`${u}/rest/v1/${table}?${filter}`,{method:'DELETE',headers:{...h,Prefer:'return=minimal'}});
+  if(!r.ok)throw new Error((base==='ooo'?'ООО ':'ИП ')+table+' HTTP '+r.status); }
 async function loadBase(){
   COST={ip:{},ooo:{},wb:{}};
   const [pi,po,pw]=await Promise.all([
@@ -341,6 +371,53 @@ async function loadWeekly(){
   }catch(e){}
   SRCS.forEach(src=>Object.keys(WEEKQ[src]).forEach(id=>{ const q=WEEKQ[src][id]; MIX[src][id]=AUTO_W.reduce((s,w,i)=>s+w*(q[BEST_W[4-i]]||0),0); }));
 }
+// ===== светофор и темп по товару (как в заявке, 21.12.2026) =====
+async function loadWlines(){
+  WLINES={ip:new Map(),ooo:new Map()};
+  const cur=keyOfMonday(new Date()), ws=[addD(cur,-14),addD(cur,-7),cur].map(w=>'"'+w+'"').join(',');
+  await Promise.all(['ip','ooo'].map(async base=>{
+    try{ const rows=await getAll(base,`purchase_lines?select=week,product_id,cluster,requested_boxes,distributed_boxes&week=in.(${ws})&order=week,product_id,cluster`);
+      const M=WLINES[base]; rows.forEach(l=>M.set(l.week+'|'+l.product_id+'|'+l.cluster,(l.distributed_boxes??l.requested_boxes)||0)); }catch(e){}
+  }));
+}
+const NLOCK=2, NDAYS=7, NTGT=14;
+const cellsW=()=>[0,7,14].map(k=>addD(keyOfMonday(new Date()),k));
+const supBoxesN=(src,p,c,w)=>{ const v=WLINES[src]?.get(addD(w,-7)+'|'+p.product_id+'|'+c); return v==null?0:v; };
+const ratesLoad=()=>{ try{ RATES=JSON.parse(localStorage.getItem('ba_rates_need')||'{}')||{}; }catch(e){ RATES={}; } };
+const rateOfN=(p,w,def)=>{ const v=RATES[p.product_id+'|'+w]; return v==null?def:Number(v); };
+function setRateN(el){ const pid=el.dataset.pid, w=el.dataset.w; if(pid==null||!w)return; const raw=String(el.value).trim().replace(',','.');
+  if(raw==='') delete RATES[pid+'|'+w]; else { const n=Number(raw); if(Number.isFinite(n)&&n>=0) RATES[pid+'|'+w]=n; }
+  try{ localStorage.setItem('ba_rates_need',JSON.stringify(RATES)); }catch(e){} renderSet(); }
+function effOfN(m){ if(EFFC[m])return EFFC[m]; let e=0; const [y,mm]=m.split('-').map(Number); for(let d=1;d<=new Date(y,mm,0).getDate();d++){ const wd=new Date(y,mm-1,d).getDay(); e+=wd===0||wd===6?0.7:1; } return EFFC[m]=e; }
+function planDayN(src,id,d){ const m=d.slice(0,7), pl=(C[src]?.plans[m]||{})[id]||0; if(!pl)return 0; const wd=nDate(d).getDay(); return pl/effOfN(m)*(wd===0||wd===6?0.7:1); }
+const wkPlanRateN=(src,p,w)=>{ let s=0; for(let i=0;i<7;i++) s+=planDayN(src,p.product_id,addD(w,i)); return s/7; };
+function autoRatesN(src,p){ const dm=C[src].dem[p.product_id]||{}, box=Number(p.box_qty)||0, cells=cellsW();
+  let stock=S(Object.values(dm),x=>(x.av||0)+(x.tr||0));
+  return cells.map((W,i)=>{ if(i>=NLOCK)return null; const sb=S(Object.keys(dm),c=>supBoxesN(src,p,c,W)*box); stock+=sb; const R=Math.max(0,stock/NTGT); stock-=R*7; return R; }); }
+function weekStateN(src,p,W,R){ if(!(R>0))return null; const dm=C[src].dem[p.product_id]||{}, sumAds=S(Object.values(dm),x=>x.ads)||1, cells=cellsW(), i=cells.indexOf(W), A=autoRatesN(src,p);
+  const zero=[],less=[],ok=[]; let n=0;
+  Object.keys(dm).forEach(c=>{ const r=dm[c], lt=SET[src].lt[c]; if(!(r.ads>0)||!lt||lt.blocked)return;
+    const rc=R*r.ads/sumAds; if(!(rc>0))return; let stock=(r.av||0)+(r.tr||0);
+    cells.forEach((w,j)=>{ if(j>=i)return; stock+=supBoxesN(src,p,c,w)*(p.box_qty||0); const pr=(j<NLOCK&&A[j]!=null)?A[j]:rateOfN(p,w,0); stock-=pr*7*(r.ads/sumAds); });
+    stock+=supBoxesN(src,p,c,W)*(p.box_qty||0); const cover=stock/rc, tgt=Number(lt.target_days)||0; n++;
+    if(cover<NDAYS) zero.push({c,cover,miss:NDAYS-cover}); else if(cover<tgt) less.push({c,cover,tgt,miss:tgt-cover}); else ok.push({c,cover,tgt,over:cover-tgt}); });
+  if(!n)return null; return {n,zero,less,ok}; }
+function hintPartsN(src,p){ if(!(src==='ip'||src==='ooo')) return {tempo:'',light:'',plan:''};
+  const factW=(WEEKQ[src]?.[p.product_id]?.[BEST_W[4]]||0)/7, A=autoRatesN(src,p), cells=cellsW(), r2=f=>nf.format(Math.round(f*10)/10), tempo=[], light=[], plan=[];
+  cells.forEach((w,i)=>{ const start=wkPlanRateN(src,p,w)||factW, locked=i<NLOCK, R=locked?Math.round((A[i]||0)*10)/10:rateOfN(p,w,start);
+    const h=weekStateN(src,p,w,R), lit=!h?'g':(h.zero.length?'r':'')+(h.less.length?'y':'')+(!h.zero.length&&!h.less.length?'g':'');
+    let tip=`Неделя ${ddmm(w)} · темп ${r2(R)} шт/дн ${locked?'(авто)':'(ручной)'}`;
+    if(h){ if(h.zero.length)tip+=`\n🔴 хватит меньше ${NDAYS} дн — ${h.zero.length} кл.: `+h.zero.map(o=>o.c+' '+r2(o.cover)+' дн').join(', ');
+      if(h.less.length)tip+=`\n🟡 меньше нормы (${r2(h.less[0].tgt)} дн) — ${h.less.length} кл.: `+h.less.map(o=>o.c+' '+r2(o.cover)+' дн').join(', ');
+      if(h.ok.length)tip+=`\n🟢 хватает (≥ ${r2(h.ok[0].tgt)} дн) — ${h.ok.length} кл.`; }
+    tempo.push(`<div class="hr"><span class="hrl">${ddmm(w)}</span>`+(locked
+      ? `<input class="hrate locked" type="number" value="${R}" readonly title="Авто-темп: (остаток + в пути + поставка недели) ÷ ${NTGT} дн — править нельзя">`
+      : `<input class="hrate" type="number" min="0" step="1" value="${Math.round(R*10)/10}" data-pid="${p.product_id}" data-w="${w}" title="Темп этой недели, шт/дн (по умолчанию — план дня)" onchange="setRateN(this)" onkeydown="if(event.key==='Enter')this.blur()">`)+`</div>`);
+    const dotS=['g','y','r'].map(k=>`<i class="${k}${lit.includes(k)?' on':''}"></i>`).join('');
+    light.push(`<div class="hr"><span class="hchip" title="${esc(tip)}"><span class="tl">${dotS}</span></span></div>`);
+    if(!i) plan.push(`<div class="hr"><span class="hsup" title="План дня недели / факт последней закрытой недели, шт/дн">${r2(wkPlanRateN(src,p,w))} / ${r2(factW)}</span></div>`);
+  });
+  return {tempo:tempo.join(''),light:light.join(''),plan:plan.join('')}; }
 async function loadMonth(){
   document.getElementById('err').textContent='';
   PLAN={};
@@ -366,7 +443,6 @@ function applySettings(){
   if(s&&s.lead_times&&Object.keys(s.lead_times).length){ const LT=s.lead_times;
     SRCS.forEach(src=>{ const lt={}; Object.keys(LT).forEach(c=>{ lt[c]={...LT[c],blocked:(s.blocked?.[src]||[]).includes(c)}; }); SET[src].lt=lt; }); }
   else SRCS.forEach(src=>{ const seed={}; (C[src]?.seedLt||[]).forEach(c=>{ seed[c.cluster]={...Object.fromEntries(NEED_LT_F.map(f=>[f,Number(c[f])||0])),target_days:Number(c.target_days)||0,blocked:!!c.blocked}; }); SET[src].lt=seed; });
-  if(s&&s.excluded) SRCS.forEach(src=>{ SET[src].excl=new Set(s.excluded[src]||[]); });
   if(s&&s.boost) PARTS.forEach(p=>{ if(s.boost[p.k]) MEMBOOST[p.k]=s.boost[p.k]; });
   MODES=(s&&s.modes)?{...s.modes}:{};
   applyModes();
@@ -378,7 +454,7 @@ function applyModes(){
   const mergeBoost=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEach(p=>Object.assign(out,BOOST(p.k))); return out; };
   SET.ip.boost=mergeBoost('ip'); SET.ooo.boost=mergeBoost('ooo'); SET.wb.boost=mergeBoost('wb');
   SET.ip.modeOf=p=>modeFor('ip',p); SET.ooo.modeOf=p=>modeFor('ooo',p); SET.wb.modeOf=p=>modeFor('wb',p);
-  SRCS.forEach(src=>{ SET[src].autoRate=id=>(Number(MIX[src]&&MIX[src][id])||0)/7; });
+  SRCS.forEach(src=>{ SET[src].autoRate=id=>(Number(MIX[src]&&MIX[src][id])||0)/7; SET[src].excl=new Set(EXCLS[src]); });
 }
 const SRCST=src=>C[src]?.status||null;
 const ST=()=>{ if(HAS_PLAN&&PLAN.status)return PLAN.status;
@@ -386,7 +462,7 @@ const ST=()=>{ if(HAS_PLAN&&PLAN.status)return PLAN.status;
 const LIVE=()=>{const s=ST();return !s||s==='draft';};
 const PART=()=>PARTS.find(p=>(p.k===F));
 const BOOST=k=>{ if(HAS_PLAN&&PLAN.settings&&PLAN.settings.boost&&PLAN.settings.boost[k])return PLAN.settings.boost[k]; return MEMBOOST[k]||{}; };
-const EXCL=src=>{ if(HAS_PLAN&&PLAN.settings&&PLAN.settings.excluded&&PLAN.settings.excluded[src])return new Set(PLAN.settings.excluded[src]); return SET[src]?SET[src].excl:new Set(); };
+const EXCL=src=>EXCLS[src]||new Set();
 
 // ===== склейка трёх лиц в одну строку по артикулу (как supply.html) =====
 function combine(){
@@ -651,22 +727,25 @@ function renderSet(){
   document.getElementById('lt').innerHTML=h;
 }
 function boostHtml(){
+  ratesLoad();
   const live=LIVE(), bo=BOOST(SET_PART), P=PARTS.find(p=>p.k===SET_PART);
   const prod=[].concat(...P.srcs.map(s=>MODEL[s].filter(p=>partKeyOf(s,p)===SET_PART)));
   const byG={}; prod.forEach(p=>{ const g=p.grp||'Без категории'; (byG[g]=byG[g]||[]).push(p); });
+  const HP=BT_MODE==='prod'&&P.srcs.some(s=>s!=='wb');   // светофор/темп — как в заявке (только Ozon)
   let items;
-  if(BT_MODE==='grp') items=Object.keys(byG).sort((a,b)=>a.localeCompare(b,'ru')).map(g=>({key:g,name:esc(g),title:'',v:Number(bo[g])||0,box:S(byG[g],p=>p.calc||0)}));
+  if(BT_MODE==='grp') items=Object.keys(byG).sort((a,b)=>a.localeCompare(b,'ru')).map(g=>({key:g,name:esc(g),title:'',v:Number(bo[g])||0,box:S(byG[g],p=>p.calc||0),qty:S(byG[g],p=>(p.calc||0)*(p.box_qty||0))}));
   else{ const q=BT_Q.trim().toLowerCase();
     items=prod.filter(p=>!q||(p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))
       .sort((a,b)=>String(a.offer_id||'').localeCompare(String(b.offer_id||''))||(a.product_id-b.product_id))
-      .map(p=>{ const own=bo['p:'+p.product_id], gv=bo[p.grp]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&gv?` <span class="mute">· группа ${gv>0?'+':''}${gv}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0}; }); }
+      .map(p=>{ const own=bo['p:'+p.product_id], gv=bo[p.grp]; return {key:'p:'+p.product_id,name:esc(p.offer_id)+(own==null&&gv?` <span class="mute">· группа ${gv>0?'+':''}${gv}%</span>`:''),title:esc(p.name),v:Number(own)||0,box:p.calc||0,qty:(p.calc||0)*(p.box_qty||0),hint:HP?hintPartsN(p.src,p):null}; }); }
   const pages=Math.max(1,Math.ceil(items.length/LT_PER)); BT_PAGE=Math.min(Math.max(0,BT_PAGE),pages-1);
   const pg=items.slice(BT_PAGE*LT_PER,BT_PAGE*LT_PER+LT_PER);
-  let h=`<div class="ssec"><h4>Повышение спроса — ${P.label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div><table class="bt"><colgroup><col style="width:40%"><col style="width:45%"><col style="width:15%"></colgroup><tr><th>${BT_MODE==='grp'?'Группа товаров':'Товар'}</th><th>Корректировка спроса, %</th><th>Коробов</th></tr>`;
+  const cg=HP?'<col style="width:17%"><col style="width:21%"><col style="width:9%"><col style="width:11%"><col style="width:29%"><col style="width:13%">':'<col style="width:40%"><col style="width:45%"><col style="width:15%">';
+  let h=`<div class="ssec"><h4>Повышение спроса — ${P.label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div><table class="bt"><colgroup>${cg}</colgroup><tr><th>${BT_MODE==='grp'?'Группа товаров':'Товар'}</th>${HP?'<th title="Темп по неделям, шт/дн: первые две недели — авто-темп ((остаток + в пути + поставка недели) ÷ 14 дн), третья — план дня">Темп, шт/дн<span class="hleg">авто · авто · правка</span></th><th title="Хватит ли запаса до поставки — по кластерам: 🔴 меньше недели, 🟡 меньше нормы, 🟢 в норме">Хватит</th><th title="План дня недели / факт последней закрытой недели, шт/дн">План / факт<span class="hleg">шт/дн</span></th>':''}<th>Корректировка спроса, %</th><th>Коробов <span class="mute">/ шт</span></th></tr>`;
   h+=pg.map(it=>{ const k=esc(it.key).replace(/'/g,'&#39;');
-    return `<tr><td title="${it.title}">${it.name}</td><td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="-100" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent=(this.value>0?'+':'')+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>${it.v>0?'+':''}${it.v}%</b></span></td><td>${nf.format(it.box)}</td></tr>`; }).join('');
-  if(items.length>LT_PER) h+=Array.from({length:LT_PER-pg.length},()=>'<tr class="pad"><td colspan="3"></td></tr>').join('');
-  if(!items.length) h+=`<tr><td colspan="3" class="mute">Ничего не найдено</td></tr>`;
+    return `<tr><td title="${it.title}">${it.name}</td>${HP?`<td class="tempoCell">${it.hint.tempo||''}</td><td class="hintCell">${(it.hint&&it.hint.light)||''}</td><td class="planCell">${(it.hint&&it.hint.plan)||''}</td>`:''}<td><span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${it.v-5})">−</button><input type="range" min="-100" max="100" step="5" value="${it.v}" oninput="this.parentNode.querySelector('b').textContent=(this.value>0?'+':'')+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${it.v+5})">+</button>`:''}<b>${it.v>0?'+':''}${it.v}%</b></span></td><td>${nf.format(it.box)}${it.qty>0?` <span class="mute">/ ${nf.format(it.qty)}</span>`:''}</td></tr>`; }).join('');
+  if(items.length>LT_PER) h+=Array.from({length:LT_PER-pg.length},()=>`<tr class="pad"><td colspan="${HP?6:3}"></td></tr>`).join('');
+  if(!items.length) h+=`<tr><td colspan="${HP?6:3}" class="mute">Ничего не найдено</td></tr>`;
   h+=`</table>${items.length>LT_PER?pagerHtml(BT_PAGE,pages,items.length,'btPage'):''}</div>`;
   return h;
 }
@@ -691,19 +770,23 @@ function ltHtml(){
   return h;
 }
 function exclHtml(){
-  const live=LIVE(); const ex=EXCL(SET_SRC);
-  const xs=MODEL[SET_SRC].filter(p=>ex.has(p.product_id)).sort((a,b)=>a.offer_id.localeCompare(b.offer_id));
-  return (live?`<div class="xsearch"><input id="xq" placeholder="Найти товар: артикул или название" autocomplete="off" oninput="xSearch(this.value)"><div class="xres" id="xres"></div></div>`:'')+
-    (xs.length?`<div class="chips">${xs.map(p=>`<span class="chip" title="${esc(p.name)}">${esc(p.offer_id)}${live?`<button title="Вернуть в расчёт" onclick="setExcl('${SET_SRC}',${p.product_id},false)">✕</button>`:''}</span>`).join('')}</div>`:(live?'':'<div class="mute">нет</div>'));
+  const live=LIVE(); const ex=EXCL(SET_SRC), list=(C[SET_SRC]?.prod||[]).filter(p=>ex.has(p.product_id)).sort((a,b)=>String(a.offer_id).localeCompare(String(b.offer_id)));
+  return (HAS_EXCL[SET_SRC]?(live?`<div class="xsearch"><input id="xq" placeholder="Найти товар: артикул или название" autocomplete="off" oninput="xSearch(this.value)"><div class="xres" id="xres"></div></div>`:''):'<div class="hint bad">Нет таблицы исключений</div>')+
+    (list.length?`<div class="chips">${list.map(p=>`<span class="chip" title="${esc(p.name)}">${esc(p.offer_id)}${live?`<button title="Вернуть в расчёт" onclick="setExcl('${SET_SRC}',${p.product_id},false)">✕</button>`:''}</span>`).join('')}</div>`:(live?'':'<div class="mute">нет</div>'));
 }
 function xSearch(q){ const el=document.getElementById('xres'); q=String(q||'').trim().toLowerCase(); if(q.length<2){ el.innerHTML=''; return; }
   const ex=EXCL(SET_SRC);
-  const hits=MODEL[SET_SRC].filter(p=>!ex.has(p.product_id)&&((p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))).slice(0,8);
+  const hits=(C[SET_SRC]?.prod||[]).filter(p=>!ex.has(p.product_id)&&((p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))).slice(0,8);
   el.innerHTML=hits.length?hits.map(p=>`<div class="xi" onclick="setExcl('${SET_SRC}',${p.product_id},true)"><b>${esc(p.offer_id)}</b> <span>${esc(p.name)}</span></div>`).join(''):'<div class="xi mute">Ничего не найдено</div>'; }
 function setBoost(k,v){ if(!LIVE())return; v=Math.max(-100,Math.min(100,Math.round((Number(v)||0)/5)*5)); const b={...BOOST(SET_PART)}; if(v)b[k]=v; else delete b[k]; MEMBOOST[SET_PART]=b; buildSources(); renderSet(); render(); }
 function setLT(c,f,v){ if(!LIVE())return; SRCS.forEach(s=>{ const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r[f]=toInt(v); }); buildSources(); renderSet(); render(); }
 function setBlocked(c,v){ if(!LIVE())return; const s=SET_SRC; if(SRC[s].wb)return; const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r.blocked=!!v; buildSources(); renderSet(); render(); }
-function setExcl(s,pid,v){ if(!LIVE())return; const ex=SET[s].excl; if(!v&&!confirm('Вернуть в расчёт?'))return; v?ex.add(pid):ex.delete(pid); buildSources(); renderSet(); render(); }
+async function setExcl(s,pid,v){ if(!LIVE())return; if(!v&&!confirm('Вернуть в расчёт?'))return;
+  try{
+    if(s==='wb'){ if(v) await upsert('ip','wb_purchase_excluded',[{chrt_id:pid,user_email:BA_AUTH.email()||null}],'chrt_id'); else await del('ip','wb_purchase_excluded',`chrt_id=eq.${pid}`); }
+    else { if(v) await upsert(SRC[s].base,'purchase_excluded',[{product_id:pid,user_email:BA_AUTH.email()||null}],'product_id'); else await del(SRC[s].base,'purchase_excluded',`product_id=eq.${pid}`); }
+  }catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+  v?EXCLS[s].add(pid):EXCLS[s].delete(pid); applyModes(); buildSources(); renderSet(); render(); }
 function buildSources(){
   applyModes();
   MODEL.ip=needBuild({...C.ip,set:SET.ip,cost:COST.ip,live:LIVE()}).map(p=>({...p,src:'ip',m:matrixIp(p.offer_id)}));
@@ -717,8 +800,7 @@ async function setSave(){
   try{
     const settings={lead_times:unifiedLT(), boost:Object.fromEntries(PARTS.map(p=>[p.k,BOOST(p.k)])),
       modes:{...MODES},
-      blocked:Object.fromEntries(SRCS.map(s=>[s,ltClusters().filter(c=>blocked(s,c))])),
-      excluded:Object.fromEntries(SRCS.map(s=>[s,[...EXCL(s)]]))};
+      blocked:Object.fromEntries(SRCS.map(s=>[s,ltClusters().filter(c=>blocked(s,c))]))};
     const parts={...(PLAN.parts||{})};
     if(PENDING) parts[PENDING]={...(parts[PENDING]||{}),created:true};   // «Создать заявку» + «Сохранить» = часть создана
     await upsert('ip','purchase_needs_month',[{month:MONTH,status:ST()||'draft',parts,settings}],'month');
@@ -736,6 +818,10 @@ const boostFor=src=>{ const out={}; PARTS.filter(p=>p.srcs.includes(src)).forEac
 
 // ===== прочее =====
 function shiftMonth(n){ MONTH=addMonth(MONTH,n); OPEN_ITEM=new Set(); loadMonth().catch(e=>document.getElementById('err').textContent='Ошибка: '+e.message); }
+// поля чисел: без стрелок внутри, кнопки «−» / «+» по бокам (как в заявке)
+function stepNum(b,d){ const i=b.parentNode.querySelector('input'); if(!i||i.disabled) return; const x=(Number(i.value)||0)+d; i.value=Math.max(0,x); i.dispatchEvent(new Event('change',{bubbles:true})); }
+function wrapNums(root){ root.querySelectorAll('input.num:not([data-stp])').forEach(i=>{ i.dataset.stp=1; const s=document.createElement('span'); s.className='stp'; s.onclick=e=>e.stopPropagation(); i.replaceWith(s); s.innerHTML='<button type="button" title="−1" onclick="stepNum(this,-1)">−</button>'; s.appendChild(i); s.insertAdjacentHTML('beforeend','<button type="button" title="+1" onclick="stepNum(this,1)">+</button>'); }); }
+new MutationObserver(()=>wrapNums(document.getElementById('app'))).observe(document.getElementById('app'),{childList:true,subtree:true});
 if(BA_AUTH.has(SUPABASE_URL))go();
 </script>
 </body></html>
