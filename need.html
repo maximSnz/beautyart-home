@@ -392,19 +392,21 @@ async function loadWeekly(){
 // норма — срок поставки + страховой запас (D): 🔴 ниже страхового запаса, 🟡 ниже D, 🟢 не меньше D
 function needLight(src,p){
   const box=Number(p.box_qty)||0; if(!(box>0)) return null;
-  const S=Number(p.planIso)||0; if(!(S>0)) return null;
-  const iso=needIso(MONTH), nDays=Math.round((nDate(iso.to)-nDate(iso.from))/864e5)+1, dDay=S/nDays;
-  const end=(Number(p.start)||0)+(Number(p.need)||0)*box-S, days=dDay>0?end/dDay:null;
-  const rows=p.rows||[], LT=SET[src]?SET[src].lt:{}, adsT=rows.reduce((s,r)=>s+(Number(r.ads)||0),0);
-  let tg=0, DD=0;
-  if(adsT>0) rows.forEach(r=>{ const w=(Number(r.ads)||0)/adsT, lt=LT[r.c]; tg+=w*(Number(lt&&lt.target_days)||0); DD+=w*(Number(r.D)||0); });
+  const iso=needIso(MONTH), nDays=Math.round((nDate(iso.to)-nDate(iso.from))/864e5)+1;
+  const rows=p.rows||[], adsT=Number(p.ads)||rows.reduce((s,r)=>s+(Number(r.ads)||0),0);
+  if(!(adsT>0)) return null;                 // нет спроса — оценки нет
+  const dts=Number(p.dts)||0, now=(Number(p.stock)||0)+(Number(p.reqQty)||0), order=(Number(p.need)||0)*box;
+  const sales=adsT*(dts+nDays);              // продажи до конца месяца по текущему спросу (шт/день), не по плану
+  const end=now+order-sales, days=end/adsT;   // запас на конец в днях спроса
+  const LT=SET[src]?SET[src].lt:{}; let tg=0, DD=0, aT=rows.reduce((s,r)=>s+(Number(r.ads)||0),0);
+  if(aT>0) rows.forEach(r=>{ const w=(Number(r.ads)||0)/aT, lt=LT[r.c]; tg+=w*(Number(lt&&lt.target_days)||0); DD+=w*(Number(r.D)||0); });
   else { const cs=Object.keys(LT); tg=cs.length?cs.reduce((s,c)=>s+(Number(LT[c]&&LT[c].target_days)||0),0)/cs.length:0; DD=cs.length?cs.reduce((s,c)=>s+needDays(LT[c]),0)/cs.length:0; }
-  const st=days==null?"g":(days<tg?"r":(days<DD?"y":"g"));
-  return {days,end,S,need:Number(p.need)||0,start:Number(p.start)||0,box,tg,DD,st};
+  const st=days<tg?'r':(days<DD?'y':'g');
+  return {days,end,S:Math.round(sales),need:Number(p.need)||0,start:Math.round(now),box,tg,DD,st};
 }
 const r1=x=>nf.format(Math.round(x*10)/10);
 function lightTip(L){ return {h:`Запас на конец ${mLabel(MONTH)}: ${r1(L.days)} дн`,
-  rows:[['Запас на начало, шт',nf0.format(Math.round(L.start))],['Заказ, шт',nf0.format(Math.round(L.need*L.box))],['Продажи месяца, шт',nf0.format(Math.round(L.S))],['Запас на конец, шт',nf0.format(Math.round(L.end))],null,
+  rows:[['Сейчас (остаток + в пути + заявки), шт',nf0.format(L.start)],['Заказ, шт',nf0.format(Math.round(L.need*L.box))],['Продажи до конца месяца, шт',nf0.format(L.S)],['Запас на конец, шт',nf0.format(Math.round(L.end))],null,
     ['Норма (страховой запас)',r1(L.tg)+' дн',L.st==='r'?'r':null],['Цель (срок поставки + запас)',r1(L.DD)+' дн',L.st==='y'?'y':null]],
   m:'Заказ из расчёта; срежете заказ — станет ниже нормы.'}; }
 function lightChip(L,arr){ if(!L) return '<span class="mute">—</span>'; const ti=(arr||TIPS1).push(lightTip(L))-1; return `<span class="nl ${L.st}" data-ti="${ti}"><i></i>${r1(L.days)} дн</span>`; }
