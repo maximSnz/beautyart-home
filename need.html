@@ -471,7 +471,19 @@ function applySettings(){
   else SRCS.forEach(src=>{ const seed={}; (C[src]?.seedLt||[]).forEach(c=>{ seed[c.cluster]={...Object.fromEntries(NEED_LT_F.map(f=>[f,Number(c[f])||0])),target_days:Number(c.target_days)||0,blocked:!!c.blocked}; }); SET[src].lt=seed; });
   if(s&&s.boost) PARTS.forEach(p=>{ if(s.boost[p.k]) MEMBOOST[p.k]=s.boost[p.k]; });
   MODES=(s&&s.modes)?{...s.modes}:{};
+  SRCS.forEach(src=>unifyStage(src));   // п.3: первые 5 этапов — единые для всех кластеров
   applyModes();
+}
+// п.3: «Форс-мажор, Согласование, Поставщик→ФФ, Сборка на ФФ, Приёмка» — одинаковые у ВСЕХ кластеров (в т.ч. заграничных)
+const UNI_F=['force_majeure_days','approval_days','supplier_to_ff_days','ff_assembly_days','acceptance_days'];
+function unifyStage(src){
+  const rows=Object.values(SET[src].lt||{});
+  const tcnt={}; rows.forEach(r=>{ const t=Number(r.target_days)||0; if(t>0) tcnt[t]=(tcnt[t]||0)+1; });
+  let tb=null,tn=0; Object.entries(tcnt).forEach(([k,n])=>{ if(n>tn){ tn=n; tb=Number(k); } });
+  const cnt={}; rows.forEach(r=>{ if(UNI_F.some(f=>Number(r[f])>0)){ const k=UNI_F.map(f=>Number(r[f])||0).join('/'); cnt[k]=(cnt[k]||0)+1; } });
+  let best=null,bn=0; Object.entries(cnt).forEach(([k,n])=>{ if(n>bn){ bn=n; best=k; } });
+  const v=best?best.split('/').map(Number):null;
+  rows.forEach(r=>{ if(v) UNI_F.forEach((f,i)=>{ r[f]=v[i]; }); if(tb) r.target_days=tb; });
 }
 // методика спроса: 'plan' — план продаж (как раньше), 'auto' — смесь 50/30/20; MODE_FORCE — для показа итогов вариантов
 const partKeyOf=(src,p)=>src==='wb'?'m1|wb':(src==='ooo'?matrixOoo(p.offer_id):matrixIp(p.offer_id))+'|ozon';
@@ -825,7 +837,11 @@ function xSearch(q){ const el=document.getElementById('xres'); q=String(q||'').t
   const hits=(C[SET_SRC]?.prod||[]).filter(p=>!ex.has(p.product_id)&&((p.offer_id||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q))).slice(0,8);
   el.innerHTML=hits.length?hits.map(p=>`<div class="xi" onclick="setExcl('${SET_SRC}',${p.product_id},true)"><b>${esc(p.offer_id)}</b> <span>${esc(p.name)}</span></div>`).join(''):'<div class="xi mute">Ничего не найдено</div>'; }
 function setBoost(k,v){ if(!LIVE())return; v=Math.max(-100,Math.min(100,Math.round((Number(v)||0)/5)*5)); const b={...BOOST(SET_PART)}; if(v)b[k]=v; else delete b[k]; MEMBOOST[SET_PART]=b; buildSources(); renderSet(); render(); }
-function setLT(c,f,v){ if(!LIVE())return; SRCS.forEach(s=>{ const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r[f]=toInt(v); }); buildSources(); renderSet(); render(); }
+function setLT(c,f,v){ if(!LIVE())return; const uni=UNI_F.includes(f)||f==='target_days', def=()=>({...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false});
+  SRCS.forEach(s=>{ const lt=SET[s].lt;
+    if(uni) Object.keys(lt).forEach(cc=>{ const r=lt[cc]=lt[cc]||def(); r[f]=toInt(v); });   // общий этап — всем кластерам
+    else { const r=lt[c]=lt[c]||def(); r[f]=toInt(v); } });
+  buildSources(); renderSet(); render(); }
 function setBlocked(c,v){ if(!LIVE())return; const s=SET_SRC; if(SRC[s].wb)return; const r=SET[s].lt[c]=SET[s].lt[c]||{...Object.fromEntries(NEED_LT_F.map(x=>[x,0])),target_days:0,blocked:false}; r.blocked=!!v; buildSources(); renderSet(); render(); }
 async function setExcl(s,pid,v){ if(!LIVE())return; if(!v&&!confirm('Вернуть в расчёт?'))return;
   try{
