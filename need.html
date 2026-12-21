@@ -186,7 +186,7 @@
  .nl.g i{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.16)}
  .nl:hover{filter:brightness(1.06)}
  .lcell{text-align:center;white-space:nowrap}
- .srcsub{margin:16px 0 4px;font-weight:normal;font-size:1.05em;color:#544273} .ssec .srcsub:first-of-type{margin-top:6px}
+ .srcsub{margin:24px 0 8px;font-weight:normal;font-size:1.05em;color:#544273;border-top:1px solid rgba(84,66,115,.15);padding-top:14px} .ssec .srcsub:first-of-type{margin-top:6px;border-top:0;padding-top:0}
  table.bt tr.srchead td{background:linear-gradient(90deg,rgba(120,166,199,.30),transparent);color:#1C0D2E;font-size:1em;padding:10px 8px 6px;border-bottom:2px solid rgba(84,66,115,.4);text-align:left}
  table.lt2{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;min-width:1100px}
  table.lt2 th{font-weight:normal;font-size:.82em;color:#544273;padding:6px 8px;text-align:center;vertical-align:middle;line-height:1.15;background:rgba(120,166,199,.1);border-bottom:1px dashed #cbd5e1}
@@ -814,7 +814,11 @@ function boostHtml(){
   const bsl=(k,v)=>`<span class="bsl">${live?`<button type="button" onclick="setBoost('${k}',${v-5})">−</button><input type="range" min="-100" max="100" step="5" value="${v}" oninput="this.parentNode.querySelector('b').textContent=(this.value>0?'+':'')+this.value+'%'" onchange="setBoost('${k}',this.value)"><button type="button" onclick="setBoost('${k}',${v+5})">+</button>`:''}<b>${v>0?'+':''}${v}%</b></span>`;
   const rowProd=it=>{ const k=esc(it.key).replace(/'/g,'&#39;'); const Ln=needLight(it.src,it.p); const cell=Ln?lightChip(Ln,HINT_TIPS):'<span class="mute">—</span>';
     return `<tr><td title="${it.title}">${it.name}</td><td class="lcell">${cell}</td><td>${bsl(k,it.v)}</td><td>${nf.format(it.box)}${it.qty>0?` <span class="mute">/ ${nf.format(it.qty)}</span>`:''}</td></tr>`; };
-  const pager=(src,pg,total)=>{ const pages=Math.max(1,Math.ceil(total/LT_PER)); if(pages<=1) return ''; let b='<div class="pager">'; for(let i=0;i<pages;i++) b+=`<button class="${i===pg?'on':''}" onclick="btPageSrc('${src}',${i})">${i+1}</button>`; b+=`<span>${pg*LT_PER+1}–${Math.min(total,(pg+1)*LT_PER)} из ${total}</span></div>`; return b; };
+  const pager=(src,pg,total)=>{ const pages=Math.max(1,Math.ceil(total/LT_PER)); if(pages<=1) return '';
+    const nums=Array.from({length:pages},(_,i)=>i).filter(i=>pages<=9||i===0||i===pages-1||Math.abs(i-pg)<=2);
+    let prev=-1, b=`<div class="pager"><button ${pg?'':'disabled'} onclick="btPageSrc('${src}',${pg-1})" title="Назад">‹</button>`;
+    b+=nums.map(i=>{ const gap=i-prev>1?'<span>…</span>':''; prev=i; return gap+`<button class="${i===pg?'on':''}" onclick="btPageSrc('${src}',${i})">${i+1}</button>`; }).join('');
+    b+=`<button ${pg<pages-1?'':'disabled'} onclick="btPageSrc('${src}',${pg+1})" title="Вперёд">›</button><span>${pg*LT_PER+1}–${Math.min(total,(pg+1)*LT_PER)} из ${total}</span></div>`; return b; };
   let h=`<div class="ssec"><h4>Повышение спроса — ${P.label}</h4><div class="bmode"><button class="btn2 ${BT_MODE==='grp'?'on':''}" onclick="setBT('grp')">Группы</button><button class="btn2 ${BT_MODE==='prod'?'on':''}" onclick="setBT('prod')">Товары</button><input id="btq" placeholder="Поиск по артикулу / названию" value="${esc(BT_Q)}" oninput="setBTQ(this.value)"></div>`;
   const prod=[].concat(...P.srcs.map(s=>MODEL[s].filter(p=>partKeyOf(s,p)===SET_PART)));
   if(BT_MODE==='grp'){
