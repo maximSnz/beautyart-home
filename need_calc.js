@@ -7,7 +7,9 @@
 //   запас на конец — план следующих D дней × доля, D = срок поставки + страховой запас кластера (как цель недельной заявки);
 //   запас на начало — max(сейчас − продажи до начала ISO-месяца, цель на начало: план первых D дней × доля);
 //                  сейчас = остаток + в пути на Ozon + две последние недельные заявки (распределено, иначе заявлено).
-// Повышение спроса (группа / товар, −100…+100%; минус — снижение) умножает план. Сроки, запреты кластеров, повышение и исключённые товары —
+// Повышение (группа / товар, −100…+100%; минус — снижение) с 22.12.2026 правит ИТОГ КОРОБОВ, а не план:
+//   итог = ВВЕРХ(база × (1 + %/100)), по кластерам раздаётся пропорционально базовому расчёту (перетаренный с базой 0 остаётся 0),
+//   база вся 0 — по долям спроса. Сроки, запреты кластеров, повышение и исключённые товары —
 // настройки месяца (purchase_need_months: lead_times, demand_boost, excluded_products), фиксируются вместе с потребностью.
 // «Заказ» в черновике идёт за расчётом, ручная правка сохраняется. После отправки закупщику — сохранённые строки purchase_needs.
 // До 20.11.2026: план календарного месяца + план ÷ дней × дни оборачиваемости − остаток и в пути − две заявки + продажи до конца
@@ -62,6 +64,18 @@ function needHybFn(hyb){
 }
 // prod — товары (с grp); dem[pid] = {кластер: {ads, av, tr}}; req[pid] = {кластер: короба двух последних заявок}; plans = {месяц: {pid: план}};
 // needs[pid] — строка purchase_needs; set — needSettings; live — потребность в черновике (или не создана); hyb — гибридный спрос (необязательно)
+// 22.12.2026: раздача целого итога коробов по весам (метод наибольших остатков) — для «повышения спроса»,
+// которое теперь правит ИТОГ КОРОБОВ, а не план/запас. Веса ≥ 0; нулевой вес → 0.
+function needSplit(w,T){
+  const out=w.map(()=>0), sum=w.reduce((a,b)=>a+(b||0),0);
+  if(!(T>0)||!(sum>0)) return out;
+  const parts=w.map((x,i)=>{ const v=T*(x||0)/sum, f=Math.floor(v); return {i,f,rem:v-f}; });
+  const used=parts.reduce((s,p)=>s+p.f,0);
+  parts.sort((a,b)=>b.rem-a.rem||a.i-b.i);
+  for(let k=0;k<T-used&&k<parts.length;k++) parts[k].f++;
+  parts.forEach(p=>{ out[p.i]=p.f; });
+  return out;
+}
 function needBuild({prod,dem,demAt,plans,needs,req,set,cost,month,live,hyb}){
   const iso=needIso(month), nDays=Math.round((nDate(iso.to)-nDate(iso.from))/864e5)+1, dts=needDaysTo(demAt,iso.from), P=needPlanFn(plans), H=hyb?needHybFn(hyb):null;
   const lt=set.lt, ok=c=>!lt[c]?.blocked, ds=Object.keys(lt).filter(c=>ok(c)).map(c=>needDays(lt[c])).filter(x=>x>0), Davg=ds.length?Math.round(ds.reduce((a,b)=>a+b,0)/ds.length):0;
@@ -82,11 +96,18 @@ function needBuild({prod,dem,demAt,plans,needs,req,set,cost,month,live,hyb}){
     const mode=modeOf(p), autoRate=set.autoRate;
     const dayD=d=>(mode==='auto'&&autoRate)?(Number(autoRate(id))||0):P.day(id,d);
     const sumD=(a,n)=>{ if(H) return H.sum(id,a,n); let s=0; for(let i=0,d=a;i<n;i++,d=nAdd(d,1)) s+=dayD(d); return s; };
-    const planIso=sumD(iso.from,nDays)*k, nod=!(adsT>0);
+    const planIso=sumD(iso.from,nDays), nod=!(adsT>0);
     const parts=nod?[{c:null,sh:1,ads:0,now:cls.reduce((s,c)=>s+(dm[c]?.av||0)+(dm[c]?.tr||0)+(rq[c]||0)*p.box_qty,0),D:Davg}]
       :cls.map(c=>({c,sh:(Number(dm[c]?.ads)||0)/adsT,ads:Number(dm[c]?.ads)||0,now:(dm[c]?.av||0)+(dm[c]?.tr||0)+(rq[c]||0)*p.box_qty,D:lt[c]?needDays(lt[c]):Davg}));
-    const rows=parts.map(x=>{ const S=planIso*x.sh, tEnd=sumD(nAdd(iso.to,1),x.D)*k*x.sh, tSt=sumD(iso.from,x.D)*k*x.sh, sell=H?hyb.factAvg(id)*x.sh*dts:x.ads*dts;
+    const rows=parts.map(x=>{ const S=planIso*x.sh, tEnd=sumD(nAdd(iso.to,1),x.D)*x.sh, tSt=sumD(iso.from,x.D)*x.sh, sell=H?hyb.factAvg(id)*x.sh*dts:x.ads*dts;
       const start=dts>0?Math.max(x.now-sell,tSt):x.now, raw=S+tEnd-start; return {...x,S,tEnd,tSt,sell,start,raw,box:Math.max(0,Math.ceil(raw/p.box_qty-1e-9))}; });
+    // 22.12.2026: «повышение спроса» теперь правит ИТОГ КОРОБОВ, а не план/запас. База — расчёт без повышения;
+    // итог = ВВЕРХ(Σбаза × (1 + %/100)), по кластерам раздаётся пропорционально базовому расчёту (база 0 → 0);
+    // если база вся 0 — по долям спроса. Спрос (S) остаётся базовым — ползунок его не трогает.
+    { const baseTotal=rows.reduce((s,r)=>s+r.box,0), target=Math.max(0,Math.ceil(baseTotal*k-1e-9));
+      const pool=baseTotal>0?rows.filter(r=>r.box>0):rows;
+      const a=needSplit(pool.map(r=>baseTotal>0?r.box:r.ads),target);
+      pool.forEach((r,i)=>{ r.box=a[i]; }); rows.forEach(r=>{ if(!pool.includes(r)) r.box=0; }); }
     const T=f=>rows.reduce((s,r)=>s+r[f],0), calc=T('box');
     const stock=cls.reduce((s,c)=>s+(dm[c]?.av||0)+(dm[c]?.tr||0),0), reqQty=cls.reduce((s,c)=>s+(rq[c]||0),0)*p.box_qty;
     // ручная правка: сохранённый заказ не равен сохранённому расчёту (старые черновики — и не равен ему, округлённому вверх / до ближайшего)
