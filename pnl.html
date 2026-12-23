@@ -12,7 +12,6 @@
             background-attachment: fixed; min-height: 100vh; padding: 16px; color: #1C0D2E; }
         .container { max-width: 1700px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 
-        /* === ШАПКА — как на остальных страницах === */
         .header { display: flex; align-items: center; gap: 20px; padding: 14px 26px; background: rgba(255,255,255,.15);
             backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
             border-radius: 16px; border: 1px solid rgba(255,255,255,.3); box-shadow: 0 8px 32px rgba(28,13,46,.2); }
@@ -37,37 +36,45 @@
             border-radius: 8px; padding: 5px 12px; cursor: pointer; }
         .nav-btn:hover:not(:disabled) { border-color: #E33D78; color: #E33D78; }
         .nav-btn:disabled { opacity: .35; cursor: default; }
+        .ctl.tip { font-size: .85em; color: #94a3b8; }
 
         .err { color: #E33D78; font-size: .92em; margin: 8px 0; }
         .empty { padding: 34px 10px; text-align: center; color: #94a3b8; line-height: 1.6; }
         code { font-size: .9em; background: rgba(84,66,115,.07); padding: 0 5px; border-radius: 4px; }
 
-        /* === ТАБЛИЦА P&L === */
         .tbl-wrap { overflow-x: auto; margin-top: 6px; }
         table { border-collapse: collapse; width: 100%; font-size: .93em; }
         th, td { padding: 6px 10px; border-bottom: 1px dashed #cbd5e1; white-space: nowrap; }
         th { font-weight: 400; color: #666; text-align: right; position: sticky; top: 0; background: #fff; z-index: 2; }
-        th.st, td.st { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; min-width: 250px; }
+        th.st, td.st { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; min-width: 260px; }
         th.st { z-index: 3; }
         td { text-align: right; font-variant-numeric: tabular-nums; }
-        tr.grp td { background: rgba(120,166,199,.14); color: #544273; font-size: .96em; letter-spacing: .3px;
-            border-bottom: 2px solid rgba(84,66,115,.25); }
-        tr.grp td.st { background: rgba(120,166,199,.14); position: sticky; left: 0; }
-        tr.tot td { border-top: 2px solid rgba(84,66,115,.3); background: #f8f9fb; }
-        tr.tot td.st { background: #f8f9fb; font-weight: 700; }
-        tr.pnl td { border-top: 2px solid rgba(84,66,115,.3); background: #f8f9fb; }
-        tr.pnl td.st { background: #f8f9fb; font-weight: 700; }
-        td.neg { color: #E33D78; }
+        tr.art td { cursor: pointer; }
+        tr.art:hover td { background: #fdf2f7; }
+        tr.art:hover td.st { background: #fdf2f7; }
+        tr.art.sub0 td { color: #7D3673; }
         td.muted, th.muted { color: #cbd5e1; }
+        td.neg { color: #E33D78; }
         td.good { color: #16a34a; }
         td.bad { color: #dc2626; }
+        .tw { display: inline-block; width: 14px; color: #94a3b8; }
+        tr.child td { background: #f8f9fb; font-size: .92em; color: #544273; }
+        tr.child td.st { background: #f8f9fb; padding-left: 28px; }
+        tr.child td.st .nm { color: #1C0D2E; }
+        tr.child td.st .cp { display: block; font-size: .85em; color: #94a3b8; }
+        tr.sep td { border-top: 2px solid rgba(84,66,115,.3); }
+        tr.total td { background: #f8f9fb; }
+        tr.total td.st { background: #f8f9fb; font-weight: 700; }
+        tr.itogo td { background: #f8f9fb; border-top: 2px solid rgba(84,66,115,.3); font-size: 1.02em; }
+        tr.itogo td.st { background: #f8f9fb; font-weight: 700; }
+        tr.marg td.st { color: #666; }
 
         details.method { margin-top: 16px; font-size: .94em; color: #544273; line-height: 1.55; }
         details.method > summary { cursor: pointer; font-size: 1.05em; color: #1C0D2E; }
         details.method li { margin: 4px 0 4px 20px; }
+        details.method b { color: #1C0D2E; }
 
         .hide { display: none !important; }
-        /* вход — как на других страницах */
         .login-box{max-width:400px;margin:60px auto;background:#fff;border-radius:16px;padding:40px;box-shadow:0 10px 40px rgba(28,13,46,.3);border:2px solid rgba(84,66,115,.2);text-align:center;box-sizing:border-box}
         .login-logo{width:80px;height:auto;margin-bottom:15px}
         .login-title{font-family:'Forum',serif;font-size:1.8em;color:#1C0D2E;margin-bottom:10px}
@@ -77,7 +84,7 @@
         .login-btn{width:100%;padding:14px;background:linear-gradient(135deg,#78A6C7,#E33D78);color:#fff;border:none;border-radius:10px;font-size:1.05em;font-family:'Forum',serif;cursor:pointer;transition:all .3s}
         .login-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(227,61,120,.4)}
         .error-message{display:none;color:#E33D78;font-size:.9em;margin-top:15px;font-family:'Forum',serif}
-        @media (max-width: 700px) { body { padding: 10px; } .wrap { padding: 16px; } .company-name { font-size: 1.5em; } th.st, td.st { min-width: 170px; } }
+        @media (max-width: 700px) { body { padding: 10px; } .wrap { padding: 16px; } .company-name { font-size: 1.5em; } th.st, td.st { min-width: 180px; } }
     </style>
 </head>
 <body>
@@ -102,7 +109,7 @@
         <div class="hide" id="app">
             <div class="wrap">
                 <h1>P&amp;L</h1>
-                <div class="sub" id="meta">доходы и расходы по статьям начислений Ozon, по месяцам · базис — день начисления (charge_date)</div>
+                <div class="sub" id="meta">доходы и расходы Ozon по статьям, по месяцам · базис — день начисления</div>
 
                 <div class="controls">
                     <div class="ctl">
@@ -113,6 +120,7 @@
                             <button class="tab" data-ent="all" onclick="setEnt('all')">ИП + ООО</button>
                         </div>
                     </div>
+                    <div class="ctl tip">щелчок по статье — раскрыть, что в неё входит</div>
                     <div class="ctl" style="margin-left:auto">
                         <button class="nav-btn" id="mPrev" onclick="shiftWin(-1)" title="Раньше">◀</button>
                         <span class="ctl-label" id="mRange"></span>
@@ -124,15 +132,28 @@
                 <div id="tbl"></div>
 
                 <details class="method">
-                    <summary>Методология</summary>
+                    <summary>Методология и состав статей</summary>
                     <ul>
-                        <li><b>Источник</b> — начисления Ozon (таблица <code>ozon_charges</code>), свёрнутые базой по месяцу и типу начисления в представлении
-                            <code>pnl_charges_monthly</code> (месяц — по дню начисления, <code>charge_date</code>, как в отчёте «Начисления» кабинета).</li>
-                        <li><b>Доходы</b> — строки «Выручка» и «Возврат выручки». <b>Расходы</b> — остальные типы начислений (вознаграждение Ozon, логистика, услуги партнёров и т. д.),
-                            суммы показываются как есть (у расходов — со знаком «минус», у возвратов начислений — «плюс»).</li>
-                        <li><b>PNL до себестоимости</b> = все доходы минус все расходы Ozon. Ниже себестоимости, рекламы и налога здесь пока нет — это следующие шаги.</li>
-                        <li>Юрлицо «ИП + ООО» — свод: строки двух баз складываются по месяцу и статье.</li>
-                        <li>Пока в P&amp;L только данные Ozon. Прочие расходы (аренда, ФОТ и т. п.) не входят.</li>
+                        <li><b>Источники</b> (обе базы; месяцы — по <b>дню начисления</b>, как отчёт «Начисления» кабинета): начисления <code>ozon_charges</code>
+                            (представление <code>pnl_charges_monthly</code>), начисления <b>без товара</b> — хранение, подписки и пр. (<code>ozon_charges_nonitem</code>,
+                            <code>pnl_nonitem_monthly</code>), себестоимость и маржа — <code>cf_daily</code> (<code>pnl_cf_monthly</code>),
+                            реклама — <code>ozon_ad_spend</code> (<code>pnl_ads_monthly</code>). SQL — <code>sql/2026-12-23_pnl_views.sql</code>.</li>
+                        <li><b>Выручка</b> («цена продавца») = «Выручка» + «Баллы за скидки» + «Программы партнёров» − «Возврат выручки» (совпадает с GMV, знаменателем маржинальности).</li>
+                        <li><b>Комиссия</b> — «Вознаграждение за продажу» − «Возврат вознаграждения».</li>
+                        <li><b>Логистика</b> — вывоз/доставка до ПВЗ и до места выдачи, логистика (и отмены начислений), обратная логистика, обработка возвратов/отмен/невыкупов, доставка отправления и возврата до СЦ.</li>
+                        <li><b>Реклама</b> — реклама Ozon по API (Performance) + начисления «Оплата за клик», «Продвижение с оплатой за заказ», «Продвижение бренда».</li>
+                        <li><b>Хранение</b> — временное размещение товара партнёрами, размещение на складе.</li>
+                        <li><b>Эквайринг</b> — «Эквайринг».</li>
+                        <li><b>Платная приёмка</b> — бронирование места и персонала, обработка излишков, обработка отправления Drop-off партнёрами (ПВЗ), обработка срока годности, обработка товара в составе грузоместа.</li>
+                        <li><b>Кроссдокинг</b> — «Кроссдокинг».</li>
+                        <li><b>Подписка, бонусы, отзывы</b> — бейдж «Бренд проверен», «Подписка Premium Plus» и прочие подписки/отзывы.</li>
+                        <li><b>Брак и утилизация</b> — упаковка товара партнёрами, обеспечение материалами для упаковки, обработка брака, подготовка к вывозу: брак, утилизация.</li>
+                        <li><b>Иные расходы</b> — декомпенсации и возврат товаров на склад, страхование; сюда же попадают незнакомые типы начислений.</li>
+                        <li><b>Компенсации</b> — потери по вине Ozon в логистике (плюсом).</li>
+                        <li><b>Себестоимость</b> — себестоимость проданного (<code>cf_daily.cogs</code>). <b>Налог</b> — 3 % от выручки (корпоративная ставка).</li>
+                        <li><b>Все расходы</b> — сумма всех статей расходов (удержания Ozon, включая начисления <b>без товара</b> — хранение, подписки и пр., + себестоимость + реклама + налог). <b>Итого</b> = Выручка − Все расходы.
+                            Маржа CF (<code>cf_daily.mar</code>) считается по товарам и расходы без товара не учитывает — поэтому «Итого» здесь ≤ маржи CF на их сумму.</li>
+                        <li>Пока только данные Ozon. Прочие расходы (аренда, ФОТ и т. п.) не входят.</li>
                     </ul>
                 </details>
             </div>
@@ -141,8 +162,10 @@
 
 <script src="auth.js?v=20261021"></script>
 <script>
-// P&L (23.12.2026) — раздел «Управление компанией» главной. Черновик: доходы и расходы Ozon по статьям начислений, по месяцам.
-// Читает представление pnl_charges_monthly (обе базы); «ИП + ООО» — свод. В базу не пишет. Вход — общий (auth.js).
+// P&L (23.12.2026, черновик) — раздел «Управление компанией». Статьи — по видению собственника (вложение от 23.12.2026).
+// Источники: ozon_charges (типы начислений по товарам), ozon_charges_nonitem (начисления без товара: хранение, подписки и пр.),
+// cf_daily (себестоимость/маржа), ozon_ad_spend (реклама). Обе базы; «ИП + ООО» — свод. Вход — общий (auth.js). В базу не пишет.
+// Вход — общий (auth.js). В базу страница не пишет.
 const BASES={
   ip:{name:'ИП',url:'https://jvoofakrkhzoblhhuyvr.supabase.co',anon:'sb_publishable_IA4ReUU9xTL7hb_sbsHaFA_LPATJazE'},
   ooo:{name:'ООО',url:'https://jaruwkpugxybwcsalhgr.supabase.co',anon:'sb_publishable_09rFaH3adGXnEO3-cybX9A_eK_mCnW0'}};
@@ -151,24 +174,63 @@ const HD={apikey:BASES.ip.anon,Authorization:'Bearer '+BASES.ip.anon};
 const HD2={apikey:BASES.ooo.anon,Authorization:'Bearer '+BASES.ooo.anon};
 
 const AVAIL={ip:false,ooo:false};
-const DATA={ip:{},ooo:{}};                 // DATA[база][месяц][тип] = сумма, ₽
-let MONTHS=[];                             // все месяцы (объединение баз), 'YYYY-MM', по возрастанию
-let WIN=0;                                 // начало окна (индекс в MONTHS)
-const WINN=12;                             // сколько месяцев в окне
+// DATA.ch[база][месяц][тип], DATA.cf[база][месяц]={cogs,mar,revn}, DATA.ads[база][месяц]=расход
+const DATA={ch:{ip:{},ooo:{}},ni:{ip:{},ooo:{}},cf:{ip:{},ooo:{}},ads:{ip:{},ooo:{}}};
+const MISS=new Set();                       // отсутствующие представления
+let MONTHS=[], WIN=0; const WINN=12;
 let ENT='ip';
+const EXPAND=new Set();
+
+// ===== статьи собственника =====
+const EXP_KEYS=['comm','log','ads','store','acq','accept','cross','subs','util','other','comp','cogs','tax'];
+const LABEL={rev:'Выручка',comm:'Комиссия',log:'Логистика',ads:'Реклама',store:'Хранение',acq:'Эквайринг',
+  accept:'Платная приёмка',cross:'Кроссдокинг',subs:'Подписка, бонусы, отзывы',util:'Брак и утилизация',
+  other:'Иные расходы',comp:'Компенсации',cogs:'Себестоимость',tax:'Налог'};
+
+// норм. имя типа: нижний регистр, ё→е, «ёлочки»→кавычки, схлопнуть пробелы
+const norm=s=>String(s==null?'':s).toLowerCase().replace(/ё/g,'е').replace(/[«»"]/g,'"').replace(/\s+/g,' ').trim();
+const MAP={};
+const reg=(k,names)=>names.forEach(n=>MAP[norm(n)]=k);
+reg('rev',['Выручка','Возврат выручки','Баллы за скидки','Программы партнёров']);
+reg('comm',['Вознаграждение за продажу','Возврат вознаграждения']);
+reg('log',['Вывоз товара со склада силами Ozon: Доставка до ПВЗ','Вывоз товара со склада силами Ozon','Доставка до места выдачи силами Ozon','Доставка до места выдачи',
+  'Доставка до места выдачи - отмена начисления','Доставка до места выдачи силами Ozon - отмена начисления','Логистика','Логистика - отмена начисления',
+  'Обработка возвратов, отмен и невыкупов партнёрами','Обработка возвратов, отмен, невыкупов','Обратная логистика','Доставка возврата до СЦ партнёрами',
+  'Доставка отправления до СЦ партнёрами','Доставка вывоза']);
+reg('ads',['Оплата за клик','Продвижение с оплатой за заказ','Продвижение бренда','Продвижение и реклама']);
+reg('store',['Временное размещение товара партнёрами','Размещение на складе']);
+reg('acq',['Эквайринг']);
+reg('accept',['Бронирование места и персонала для поставки с неполным составом в составе грузоместа','Обработка неопознанных излишков',
+  'Обработка опознанных излишков в составе грузоместа','Обработка отправления Drop-off партнёрами (ПВЗ)','Обработка срока годности товаров',
+  'Обработка товара в составе грузоместа: Сортировка по составу']);
+reg('cross',['Кроссдокинг']);
+reg('subs',['Бейдж Бренд проверен','Подписка Premium Plus']);
+reg('util',['Дополнительная упаковка товаров на складе','Обеспечение материалами для упаковки товара','Обработка брака','Подготовка товара к вывозу: Брак',
+  'Упаковка товара партнёрами','Утилизация товара','Утилизация']);
+reg('other',['Декомпенсации и возвращение товаров на склад','Страхование']);
+reg('comp',['Потеря по вине Ozon в логистике']);
+function articleOf(t){
+  const k=MAP[norm(t)]; if(k)return k;
+  const s=norm(t);
+  if(/эквайринг/.test(s))return 'acq';
+  if(/кроссдокинг/.test(s))return 'cross';
+  if(/хранен|размещен/.test(s))return 'store';
+  if(/утилизац|упаков|брак/.test(s))return 'util';
+  if(/логистик|доставк|вывоз|сц партнер|отправлени.* сц|возврат.* сц/.test(s))return 'log';
+  if(/приемк|пвз|drop-off|грузомест|сортировк|излишк/.test(s))return 'accept';
+  if(/реклам|клик|продвижен/.test(s))return 'ads';
+  if(/подписк|premium|проверен|отзыв|бейдж/.test(s))return 'subs';
+  if(/компенсац|потеря/.test(s))return 'comp';
+  if(/балл|программ|выручк/.test(s))return 'rev';
+  return 'other';
+}
 
 const MON=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-const INCOME=new Set(['Выручка','Возврат выручки']);
-// порядок статей расходов: известные — первыми, остальные — по алфавиту
-const PREF=['Вознаграждение за продажу','Возврат вознаграждения','Эквайринг','Услуги партнёров','Программы партнёров',
-  'Баллы за скидки','Услуги доставки','Обработка отправления','Другие услуги и штрафы','Продвижение бренда','Продвижение и реклама'];
-
 const nf=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=v=>{v=Number(v)||0;if(!v)return '—';return (v<0?'−':'')+nf.format(Math.abs(v));};
+const fmt=v=>{v=Math.round(Number(v)||0);if(!v)return '—';return (v<0?'−':'')+nf.format(Math.abs(v));};
 const fmtPct=v=>Number.isFinite(v)?(v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',')+' %':'—';
 const mlabel=m=>MON[+m.slice(5,7)-1]+' '+m.slice(2,4);
-const ymOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 
 async function getAll(base,path){let out=[],off=0;const u=BASES[base].url,h=base==='ooo'?HD2:HD;
   for(;;){const r=await fetch(u+'/rest/v1/'+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:h});
@@ -176,73 +238,115 @@ async function getAll(base,path){let out=[],off=0;const u=BASES[base].url,h=base
     const j=await r.json();out=out.concat(j);if(j.length<1000)break;off+=1000;}return out;}
 
 async function loadBase(base){
-  const rows=await getAll(base,'pnl_charges_monthly?select=month,charge_type,amount&order=month.asc,charge_type.asc');
-  const m={};
-  rows.forEach(x=>{const mo=x.month,t=x.charge_type||'—';if(!mo)return;(m[mo]=m[mo]||{})[t]=(m[mo][t]||0)+Number(x.amount||0);});
-  return m;
+  const out={ch:{},ni:{},cf:{},ads:{}};
+  const spec={ch:'pnl_charges_monthly?select=month,charge_type,amount&order=month,charge_type',
+              ni:'pnl_nonitem_monthly?select=month,charge_type,amount&order=month,charge_type',
+              cf:'pnl_cf_monthly?select=month,cogs,mar,revn&order=month',
+              ads:'pnl_ads_monthly?select=month,amount&order=month'};
+  for(const k of ['ch','ni','cf','ads']){
+    try{ const rows=await getAll(base,spec[k]);
+      if(k==='ch'||k==='ni') rows.forEach(x=>{const m=x.month;if(!m)return;(out[k][m]=out[k][m]||{})[x.charge_type]=(out[k][m][x.charge_type]||0)+Number(x.amount||0);});
+      else if(k==='cf') rows.forEach(x=>{if(x.month)out.cf[x.month]={cogs:Number(x.cogs||0),mar:Number(x.mar||0),revn:Number(x.revn||0)};});
+      else rows.forEach(x=>{if(x.month)out.ads[x.month]=(out.ads[x.month]||0)+Number(x.amount||0);});
+    }catch(e){ if(e.status===404){MISS.add(k);continue;} throw e; }
+  }
+  return out;
+}
+
+// ===== сборка статей из данных одного/двух юрлиц =====
+function buildView(ent){
+  const bases=ent==='all'?['ip','ooo']:[ent];
+  const ch={}, ads={}, cf={};
+  bases.forEach(b=>{
+    for(const m in DATA.ch[b]){ch[m]=ch[m]||{};for(const t in DATA.ch[b][m])ch[m][t]=(ch[m][t]||0)+DATA.ch[b][m][t];}
+    for(const m in DATA.ni[b]){ch[m]=ch[m]||{};for(const t in DATA.ni[b][m])ch[m][t]=(ch[m][t]||0)+DATA.ni[b][m][t];}
+    for(const m in DATA.ads[b]) ads[m]=(ads[m]||0)+DATA.ads[b][m];
+    for(const m in DATA.cf[b]){cf[m]=cf[m]||{cogs:0,mar:0};cf[m].cogs+=DATA.cf[b][m].cogs;cf[m].mar+=DATA.cf[b][m].mar;}
+  });
+  const art={};
+  const put=(k,name,m,v)=>{const a=art[k]=art[k]||{v:{},c:[]};a.v[m]=(a.v[m]||0)+v;let cc=a.c.find(x=>x.name===name);if(!cc){cc={name,v:{}};a.c.push(cc);}cc.v[m]=(cc.v[m]||0)+v;};
+  for(const m in ch)for(const t in ch[m])put(articleOf(t),t,m,ch[m][t]);
+  for(const m in ads)put('ads','Реклама Ozon (API, Performance)',m,-Number(ads[m]));
+  for(const m in cf)put('cogs','Себестоимость проданного',m,-Number(cf[m].cogs||0));
+  for(const m in ch){const base=(ch[m]['Выручка']||0)+(ch[m]['Возврат выручки']||0); if(base)put('tax','Налог 3 % от выручки',m,-0.03*base);}
+  const set=new Set([...Object.keys(ch),...Object.keys(ads),...Object.keys(cf)]);
+  return {art, ch, months:[...set].sort()};
 }
 
 // ===== рендер =====
-function viewOf(ent){
-  if(ent==='ip')return DATA.ip;
-  if(ent==='ooo')return DATA.ooo;
-  const out={};
-  ['ip','ooo'].forEach(b=>{for(const m in DATA[b]){out[m]=out[m]||{};for(const t in DATA[b][m])out[m][t]=(out[m][t]||0)+DATA[b][m][t];}});
-  return out;
-}
-function typesOf(view){
-  const inc=new Set(),exp=new Set();
-  for(const m in view)for(const t in view[m]){if(INCOME.has(t))inc.add(t);else exp.add(t);}
-  const incArr=[...inc].sort((a,b)=>['Выручка','Возврат выручки'].indexOf(a)-['Выручка','Возврат выручки'].indexOf(b));
-  const expArr=[...exp].sort((a,b)=>{const ia=PREF.indexOf(a),ib=PREF.indexOf(b);
-    if(ia>=0||ib>=0)return (ia<0?99:ia)-(ib<0?99:ib);return a.localeCompare(b,'ru');});
-  return {incArr,expArr};
-}
 function render(){
-  const view=viewOf(ENT);
   const err=document.getElementById('err'); err.textContent='';
   const tbl=document.getElementById('tbl');
+  const v=buildView(ENT);
   const winMonths=MONTHS.slice(WIN,WIN+WINN);
   document.getElementById('mRange').textContent=winMonths.length?mlabel(winMonths[0])+' — '+mlabel(winMonths[winMonths.length-1]):'';
   document.getElementById('mPrev').disabled=WIN<=0;
   document.getElementById('mNext').disabled=WIN>=Math.max(0,MONTHS.length-WINN);
-  if(!winMonths.length){tbl.innerHTML='<div class="empty">Данных начислений пока нет.</div>';return;}
+  if(MISS.size){err.textContent='Нет представлений: '+[...MISS].join(', ')+'. Запустите sql/2026-12-23_pnl_views.sql в обеих базах.';}
+  if(!winMonths.length){tbl.innerHTML='<div class="empty">Данных пока нет.</div>';return;}
 
-  const {incArr,expArr}=typesOf(view);
-  const sum=(t,ms)=>ms.reduce((a,m)=>a+((view[m]&&view[m][t])||0),0);
-  const row=(t,cls,valFn)=>{let cells='';for(const m of winMonths){const v=(view[m]&&view[m][t])||0;cells+=`<td class="${cls(v)}">${valFn(v)}</td>`;}
-    cells+=`<td class="${cls(sum(t,winMonths))}">${valFn(sum(t,winMonths))}</td>`;
-    return `<tr><td class="st">${esc(t)}</td>${cells}</tr>`;};
+  const art=k=>v.art[k]||{v:{},c:[]};
+  const val=(k,m)=>Number(art(k).v[m]||0);
+  const sum=(k,ms)=>ms.reduce((a,m)=>a+val(k,m),0);
+  const cells=(fn,clsFn)=>winMonths.map(m=>{const x=fn(m);return `<td class="${clsFn?clsFn(x):''}">${fmt(x)}</td>`;}).join('');
 
   let h='<div class="tbl-wrap"><table><thead><tr><th class="st">Статья</th>'
     +winMonths.map(m=>`<th>${mlabel(m)}</th>`).join('')+'<th>Итого</th></tr></thead><tbody>';
 
-  h+='<tr class="grp"><td class="st">Доходы</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
-  incArr.forEach(t=>h+=row(t,v=>v<0?'neg':'',fmt));
+  // --- Доходы ---
+  const revRow=(k,indent,extra)=>{
+    const a=art(k);
+    const hasChild=a.c.length>0;
+    const arrow=hasChild?`<span class="tw" id="ar-${k}">${EXPAND.has(k)?'▾':'▸'}</span>`:'<span class="tw"></span>';
+    let r=`<tr class="art ${indent?'sub0':''}" ${hasChild?`onclick="toggleArt('${k}')"`:''}>`
+      +`<td class="st">${arrow}${esc(LABEL[k]||k)}${extra||''}</td>`
+      +cells(m=>val(k,m),x=>'')+`<td class="">${fmt(sum(k,winMonths))}</td></tr>`;
+    if(hasChild){
+      const tot=c=>winMonths.reduce((s,m)=>s+Number(c.v[m]||0),0);
+      const kids=[...a.c].sort((x,y)=>Math.abs(tot(y))-Math.abs(tot(x)));
+      r+=kids.map(c=>`<tr class="child p-${k}" style="display:${EXPAND.has(k)?'':'none'}"><td class="st"><span class="nm">${esc(c.name)}</span></td>`
+        +winMonths.map(m=>`<td>${fmt(Number(c.v[m]||0))}</td>`).join('')+`<td>${fmt(tot(c))}</td></tr>`).join('');
+    }
+    return r;
+  };
 
-  h+='<tr class="grp"><td class="st">Расходы Ozon</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
-  if(expArr.length)expArr.forEach(t=>h+=row(t,v=>v>0?'good':(v<0?'neg':''),fmt));
-  else h+='<tr><td class="st muted">нет начислений-расходов</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+  h+='<tr class="art sub0"><td class="st">Доходы</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+  h+=revRow('rev');
 
-  // итоги
-  const pnl=(m)=>{let s=0;const mm=view[m]||{};for(const t in mm)s+=mm[t];return s;};
-  const rev=(m)=>{let s=0;const mm=view[m]||{};INCOME.forEach(t=>s+=(mm[t]||0));return s;};
-  const pnlCells=winMonths.map(m=>pnl(m));
-  const pnlAll=pnlCells.reduce((a,b)=>a+b,0);
-  h+='<tr class="grp"><td class="st">Итоги</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
-  h+='<tr class="pnl"><td class="st">PNL до себестоимости</td>'
-    +pnlCells.map(v=>`<td class="${v<0?'neg':(v>0?'good':'')}">${fmt(v)}</td>`).join('')
-    +`<td class="${pnlAll<0?'neg':(pnlAll>0?'good':'')}">${fmt(pnlAll)}</td></tr>`;
-  h+='<tr class="tot"><td class="st">Маржинальность до себестоимости, %</td>'
-    +winMonths.map(m=>{const r=rev(m);return `<td>${r?fmtPct(pnl(m)/r*100):'—'}</td>`;}).join('')
-    +`<td>${(()=>{const r=winMonths.reduce((a,m)=>a+rev(m),0);return r?fmtPct(pnlAll/r*100):'—';})()}</td></tr>`;
+  // --- Расходы ---
+  h+='<tr class="art sub0"><td class="st">Расходы Ozon</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+  EXP_KEYS.forEach(k=>{
+    const a=art(k);
+    const hasData=winMonths.some(m=>val(k,m)||a.c.length)||a.c.length;
+    h+=revRow(k,false);
+  });
+
+  // --- Итоги ---
+  const totalExp=m=>EXP_KEYS.reduce((s,k)=>s+val(k,m),0);
+  const revM=m=>val('rev',m);
+  const itogoM=m=>revM(m)+totalExp(m);
+  const expAll=winMonths.reduce((s,m)=>s+totalExp(m),0);
+  h+='<tr class="sep total"><td class="st">Все расходы</td>'
+    +cells(totalExp,m=>m<0?'neg':'')+`<td class="${expAll<0?'neg':''}">${fmt(expAll)}</td></tr>`;
+  const itAll=winMonths.reduce((s,m)=>s+itogoM(m),0);
+  h+='<tr class="itogo"><td class="st">Итого</td>'
+    +cells(itogoM,x=>x<0?'neg':(x>0?'good':''))+`<td class="${itAll<0?'neg':(itAll>0?'good':'')}">${fmt(itAll)}</td></tr>`;
+  h+='<tr class="marg"><td class="st">Маржинальность, %</td>'
+    +winMonths.map(m=>{const r=revM(m);return `<td>${r?fmtPct(itogoM(m)/r*100):'—'}</td>`;}).join('')
+    +`<td>${(()=>{const r=winMonths.reduce((s,m)=>s+revM(m),0);return r?fmtPct(itAll/r*100):'—';})()}</td></tr>`;
 
   h+='</tbody></table></div>';
   tbl.innerHTML=h;
 }
 
+function toggleArt(k){
+  if(EXPAND.has(k))EXPAND.delete(k);else EXPAND.add(k);
+  const on=EXPAND.has(k);
+  document.querySelectorAll('tr.p-'+k).forEach(r=>r.style.display=on?'':'none');
+  const a=document.getElementById('ar-'+k); if(a)a.textContent=on?'▾':'▸';
+}
 function setEnt(e){
-  if(e==='ooo'&&!AVAIL.ooo){document.getElementById('err').textContent='Нет входа в базу ООО — выйдите и войдите снова (почта и пароль те же).';return;}
+  if(e!=='ip'&&!AVAIL.ooo){document.getElementById('err').textContent='Нет входа в базу ООО — выйдите и войдите снова (почта и пароль те же).';return;}
   ENT=e;
   document.querySelectorAll('#entTabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.ent===e));
   render();
@@ -251,18 +355,15 @@ function shiftWin(d){WIN=Math.max(0,Math.min(Math.max(0,MONTHS.length-WINN),WIN+
 
 async function refresh(){
   const err=document.getElementById('err'); const tbl=document.getElementById('tbl');
-  try{
-    DATA.ip=await loadBase('ip'); AVAIL.ip=true;
-  }catch(e){
-    if(e.status===404){tbl.innerHTML='<div class="empty">Нет представления <b>pnl_charges_monthly</b>.<br>Запустите <code>sql/2026-12-23_pnl_charges_monthly.sql</code> в SQL Editor — в базах ИП и ООО.</div>';return;}
-    tbl.innerHTML='<div class="empty">Ошибка загрузки (ИП): '+esc(e.message)+'</div>';return;
-  }
-  if(AVAIL.ooo){try{DATA.ooo=await loadBase('ooo');}catch(e){DATA.ooo={};err.textContent='База ООО недоступна: '+e.message;}}
-  const set=new Set();['ip','ooo'].forEach(b=>Object.keys(DATA[b]).forEach(m=>set.add(m)));
+  tbl.innerHTML='<div class="empty">Загрузка…</div>';
+  try{ const d=await loadBase('ip'); DATA.ch.ip=d.ch; DATA.ni.ip=d.ni; DATA.cf.ip=d.cf; DATA.ads.ip=d.ads; AVAIL.ip=true; }
+  catch(e){ tbl.innerHTML='<div class="empty">Ошибка загрузки (ИП): '+esc(e.message)+'</div>'; return; }
+  if(AVAIL.ooo){try{ const d=await loadBase('ooo'); DATA.ch.ooo=d.ch; DATA.ni.ooo=d.ni; DATA.cf.ooo=d.cf; DATA.ads.ooo=d.ads; }catch(e){DATA.ch.ooo={};DATA.ni.ooo={};DATA.cf.ooo={};DATA.ads.ooo={};}}
+  const set=new Set([...Object.keys(DATA.ch.ip),...Object.keys(DATA.ch.ooo),...Object.keys(DATA.ni.ip),...Object.keys(DATA.ni.ooo),...Object.keys(DATA.cf.ip),...Object.keys(DATA.cf.ooo),...Object.keys(DATA.ads.ip),...Object.keys(DATA.ads.ooo)]);
   MONTHS=[...set].sort();
-  if(!MONTHS.length){tbl.innerHTML='<div class="empty">Данных начислений пока нет.</div>';return;}
+  if(!MONTHS.length){tbl.innerHTML='<div class="empty">Данных пока нет.<br>Проверьте, что в обеих базах запущен <code>sql/2026-12-23_pnl_views.sql</code>.</div>';return;}
   WIN=Math.max(0,MONTHS.length-WINN);
-  document.getElementById('meta').textContent='доходы и расходы по статьям начислений Ozon, по месяцам · базис — день начисления (charge_date)'
+  document.getElementById('meta').textContent='доходы и расходы Ozon по статьям, по месяцам · базис — день начисления'
     +' · месяцев с данными: '+MONTHS.length+' · обновлено: '+new Date().toLocaleString('ru-RU');
   render();
 }
