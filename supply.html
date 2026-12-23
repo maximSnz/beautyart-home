@@ -563,6 +563,15 @@ function openRcpt(){
   m.classList.add('on');
 }
 function closeRcpt(){ document.getElementById('rcptModal')?.classList.remove('on'); }
+// 23.12.2026: файлы «Для загрузки в ЛК» (Ozon ИП/ООО) — артикул / имя (необязательно) / количество (шт), файл на кластер
+function openLk(){
+  if(!FACT_ED()) return;
+  const m=document.getElementById('lkModal'); if(!m) return;
+  document.getElementById('lkSub').textContent=`Неделя ${ddmm(WEEK)}–${ddmm(addD(WEEK,6))} · заявки закрыты`;
+  document.getElementById('lkText').innerHTML='<div class="note" style="font-size:.95em;color:#1C0D2E">По каждому юрлицу — отдельные файлы: <b>по одному файлу на кластер</b> («Кластер ДД.ММ.xlsx», дата — понедельник недели), только то, что едет. Три колонки: «артикул · имя (необязательно) · количество» (штуки = распределено коробов × «в коробе»).</div>';
+  m.classList.add('on');
+}
+function closeLk(){ document.getElementById('lkModal')?.classList.remove('on'); }
 const SHIP_H=['Наименование','Поставщик/Бренд','шк упаковка/ товара','шк короб','Тр короб','Шт','Комментарий фулфилмент','Объем, %','Артикул озон'];
 const SHIP_W=[44,16,18,16,9,7,20,17,26];
 // 18.12.2026: набор колонок файла отгрузки WB — как в образце (07.12): есть «ШК Короба (Если тип поставки: короб)», нет «Артикул озон»
@@ -732,6 +741,46 @@ async function exportReceipt(kind){
     const bySup=new Map(); rows.forEach(r=>{ if(!bySup.has(r.sup))bySup.set(r.sup,[]); bySup.get(r.sup).push([r.box,r.bc,r.name,r.n,'','']); });
     [...bySup.keys()].sort((a,b)=>a.localeCompare(b,'ru')).forEach(sup=>rcptSheet(wb,sup,bySup.get(sup)));
     await shipSave(wb,`Приёмка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
+  }catch(e){ fail(e); }
+}
+// ===== файл «Для загрузки в ЛК» (23.12.2026, Ozon ИП/ООО): артикул / имя (необязательно) / количество (шт), отдельный файл на кластер =====
+const LK_H=['артикул','имя (необязательно)','количество'];
+const LK_W=[32,30,12];
+function lkSheet(wb,rows){
+  const ws=wb.addWorksheet('Sheet1');
+  ws.columns=LK_W.map(w=>({width:w}));
+  const h=ws.addRow(LK_H); h.font={bold:true};
+  rows.forEach(r=>ws.addRow(r));
+  for(let i=2;i<=rows.length+1;i++) ws.getCell(`A${i}`).numFmt='@';   // артикул — текстом
+  return ws;
+}
+async function exportLk(kind){
+  closeLk();
+  const err=document.getElementById('err'); err.textContent='';
+  if(!window.ExcelJS){ err.textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
+  try{
+    const [lines,prod]=await Promise.all([
+      getAll(kind,`purchase_lines?select=product_id,cluster,distributed_boxes,box_qty&week=eq.${WEEK}&order=product_id,cluster`),
+      getAll(kind,`products?select=product_id,offer_id,short_name,box_qty&order=product_id`)]);
+    const P={};prod.forEach(p=>P[p.product_id]=p);
+    const by={};
+    lines.forEach(l=>{ const b=Number(l.distributed_boxes)||0; if(b<=0)return; const p=P[l.product_id]||{}, art=String(p.offer_id||'');
+      const qty=b*(Number(l.box_qty)||Number(p.box_qty)||0); if(!art||!(qty>0))return;
+      (by[l.cluster]=by[l.cluster]||[]).push({art,qty}); });
+    const clusters=Object.keys(by).sort((a,b)=>a.localeCompare(b,'ru'));
+    if(!clusters.length){ err.textContent='Для загрузки в ЛК: нечего выгружать (нет распределённых коробов).'; return; }
+    const dt=ddmm(WEEK);   // понедельник недели, ДД.ММ
+    for(const cl of clusters){
+      const wb=new ExcelJS.Workbook();
+      const rows=by[cl].sort((x,y)=>x.art.localeCompare(y.art)).map(x=>[x.art,'',x.qty]);
+      lkSheet(wb,rows);
+      const buf=await wb.xlsx.writeBuffer();
+      const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+      a.download=`${String(cl).trim().replace(/[\\/:*?"<>|]+/g,'_')} ${dt}.xlsx`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      await new Promise(r=>setTimeout(r,400));   // пауза между файлами — браузер не блокирует серию загрузок
+    }
   }catch(e){ fail(e); }
 }
 // блокирующее окно на время записи (18.12.2026): во время записи нельзя случайно закрыть/обновить страницу или щёлкнуть мимо
