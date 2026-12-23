@@ -139,6 +139,7 @@
       <button class="wbtn" onclick="shiftWeek(7)" title="Следующая неделя"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 1.5 9 6l-5.5 4.5z" fill="currentColor"/></svg></button>
       <button class="wbtn" id="shipBtn" onclick="openShip()" title="Файл отгрузки (по юрлицу) — на стадии «Закрыта»"><span class="gi">📥</span></button>
       <button class="wbtn" id="rcptBtn" onclick="openRcpt()" title="Файлы приёмки (по юрлицу, лист — поставщик) — на стадии «Закрыта»"><span class="gi">📦</span></button>
+      <button class="wbtn" id="lkBtn" onclick="openLk()" title="Файлы «Для загрузки в ЛК» (Ozon ИП/ООО, файл на кластер) — на стадии «Закрыта»"><span class="gi">🛒</span></button>
       <button class="wbtn" id="buyBtn" onclick="openBuy()" title="Разовая переноска: «Согласовано» = «К закупке» за выбранную неделю (перезаписывает)"><span class="gi">⇄</span></button>
       <span class="mute" id="msg"></span>
       <span class="mute" id="wnote"></span>
@@ -175,6 +176,15 @@
     <div class="sbody">
       <div id="rcptText"></div>
       <div class="sact"><button class="btn2" onclick="closeRcpt()">Отмена</button><span style="flex:1"></span><button class="btn2" onclick="exportReceipt('ooo')">Ozon ООО</button><button class="btn2" onclick="exportReceipt('ip')">ИП (Ozon ИП + WB)</button></div>
+    </div>
+  </div>
+</div>
+<div class="smodal" id="lkModal" onclick="if(event.target===this)closeLk()">
+  <div class="spanel" role="dialog" aria-label="Для загрузки в ЛК" style="width:min(520px,100%)">
+    <div class="shead"><div><div class="stitle">🛒 Для загрузки в ЛК</div><div class="ssub" id="lkSub"></div></div><button class="sx" onclick="closeLk()" title="Закрыть (Esc)">✕</button></div>
+    <div class="sbody">
+      <div id="lkText"></div>
+      <div class="sact"><button class="btn2" onclick="closeLk()">Отмена</button><span style="flex:1"></span><button class="btn2" onclick="exportLk('ooo')">Ozon ООО</button><button class="btn2" onclick="exportLk('ip')">Ozon ИП</button></div>
     </div>
   </div>
 </div>
@@ -403,6 +413,7 @@ function render(){
   renderSteps();
   document.getElementById('shipBtn').disabled=!FACT_ED();
   document.getElementById('rcptBtn').disabled=!FACT_ED();
+  document.getElementById('lkBtn').disabled=!FACT_ED();
   document.getElementById('meta').textContent=`Товаров в заявках: ${ITEMS.length} · единица — короба Ozon (только WB — короба WB)`;
   const v=shown(),tb=S(v,buyOf),ta=S(v.filter(it=>agOf(it)!=null),agOf);
   document.getElementById('cards').innerHTML=[
@@ -484,7 +495,7 @@ async function finGo(){ closeFin(); if(!FACT_ED()) return;
   try{ for(const p of PL){ const w=WEEKS[p.k][WEEK]||{}, nb={...(w.demand_boost||{}),'closed|done':true}; await patchWeek(p,{demand_boost:nb}); if(WEEKS[p.k][WEEK])WEEKS[p.k][WEEK].demand_boost=nb; } }catch(e){fail(e);return;}
   await loadBase();await loadWeek(); }
 document.addEventListener('click',e=>{if(!(e.target instanceof Element)||!e.target.closest('.stepswrap'))stepPopClose();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!BUSY){stepPopClose();closeBuy();closeShip();closeFin();closeRcpt();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!BUSY){stepPopClose();closeBuy();closeShip();closeFin();closeRcpt();closeLk();}});
 function renderSteps(){
   const fin=FINAL_DONE(), st=stageOf(), stIdx=fin?STAGES.length:(st?STAGES.findIndex(s=>s[0]===st):-1);
   const menuOf=i=>(i===1&&(EDIT()||annaDone()))?'Меню стадии':(i===3&&FACT_ED()&&!fin)?'Меню: завершить этап':'';
@@ -656,7 +667,7 @@ async function exportShip(kind){
     const base=kind;
     const [lines,prod,cm]=await Promise.all([
       getAll(base,`purchase_lines?select=product_id,cluster,distributed_boxes,box_qty&week=eq.${WEEK}&order=product_id,cluster`),
-      getAll(base,`products?select=product_id,offer_id,name,supplier,barcode,box_barcode,boxes_per_pallet&order=product_id`),
+      getAll(base,`products?select=product_id,offer_id,name,short_name,supplier,barcode,box_barcode,boxes_per_pallet&order=product_id`),
       getAll(base,`purchase_supply?select=product_id,comment&week=eq.${WEEK}&order=product_id`).catch(()=>[])]);
     const P={};prod.forEach(p=>P[p.product_id]=p);
     const C={};cm.forEach(c=>C[c.product_id]=c.comment||'');   // 18.12.2026: комментарий товара → в столбец «Комментарий фулфилмент»
@@ -665,7 +676,7 @@ async function exportShip(kind){
     Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([cl,rows])=>{
       const a=rows.sort((x,y)=>String(P[x.product_id]?.offer_id||'').localeCompare(String(P[y.product_id]?.offer_id||''))).map(l=>{
         const p=P[l.product_id]||{};
-        return [p.name||p.offer_id||'',p.supplier||'—',String(p.barcode||''),String(p.box_barcode||''),l.b,l.b*(Number(l.box_qty)||0),C[l.product_id]||'',(Number(p.boxes_per_pallet)>0?l.b/Number(p.boxes_per_pallet):''),p.offer_id||'']; });
+        return [p.short_name||p.name||p.offer_id||'',p.supplier||'—',String(p.barcode||''),String(p.box_barcode||''),l.b,l.b*(Number(l.box_qty)||0),C[l.product_id]||'',(Number(p.boxes_per_pallet)>0?l.b/Number(p.boxes_per_pallet):''),p.offer_id||'']; });
       shipSheet(wb,cl,a);
     });
     await shipSave(wb,`Отгрузка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
@@ -699,10 +710,10 @@ async function exportReceipt(kind){
     if(kind==='ip'||kind==='ooo'){
       const [lines,prod]=await Promise.all([
         getAll(kind,`purchase_lines?select=product_id,distributed_boxes&week=eq.${WEEK}&order=product_id`),
-        getAll(kind,`products?select=product_id,offer_id,name,supplier,barcode,box_barcode&order=product_id`)]);
+        getAll(kind,`products?select=product_id,offer_id,name,short_name,supplier,barcode,box_barcode&order=product_id`)]);
       const P={};prod.forEach(p=>P[p.product_id]=p);
       lines.forEach(l=>{ const p=P[l.product_id]||{}, bc=String(p.barcode||'').trim();
-        add(bc||('o:'+l.product_id),bc,p.name||p.offer_id||'',p.supplier||'—',String(p.box_barcode||''),Number(l.distributed_boxes)||0); });
+        add(bc||('o:'+l.product_id),bc,p.short_name||p.name||p.offer_id||'',p.supplier||'—',String(p.box_barcode||''),Number(l.distributed_boxes)||0); });
     }
     if(kind==='ip'){
       const [dist,wp,ozI,ozO]=await Promise.all([
@@ -815,16 +826,21 @@ async function agree(){
   }catch(e){err.textContent=`Ошибка: ${e.message}. ${done.length?'Уже согласованы: '+done.join(', ')+' — остальные согласуйте на страницах площадок или повторите.':''}`;}finally{hideBusy();}
   await loadBase();await loadWeek();}
 
-// ===== Excel поставщику: один файл, сумма площадок =====
+// ===== Excel поставщику: один файл, два листа — по юрлицу (ИП = Ozon ИП + WB; ООО = Ozon ООО), как в потребности (23.12.2026) =====
 function exportSup(i){
   const sup=SUP_LIST[i];if(sup==null)return;
   if(!window.XLSX){document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу';return;}
-  const v=shown().filter(it=>it.sup===sup&&(buyOf(it)>0||agOf(it)!=null||debtOf(it))).sort((a,b)=>String(a.art).localeCompare(String(b.art)));
   // Поставщику — только артикул, наименование и короба (решение владельца 15.12.2026): без разбивки по площадкам, закупки/согласовано/долга и штук
-  const rows=v.map(it=>[it.art,it.name||'',r1(shipOf(it))]);
-  const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Привезти, кор.'],...rows]);
-  ws['!cols']=[{wch:26},{wch:48},{wch:14}];
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Заявка');
+  const base=shown().filter(it=>it.sup===sup).sort((a,b)=>String(a.art).localeCompare(String(b.art)));
+  // 23.12.2026: лист на юрлицо — «Привезти» считается по своему юрлицу (сумма двух листов = прежнему общему итогу);
+  // товар, который есть и на ИП, и на ООО (общий артикул), попадает в оба листа со своими числами
+  const keep=(it,f)=>faceBuy(it,f)>0||faceAg(it,f)!=null||faceDebt(it,f);
+  const wsOf=f=>{const rows=base.filter(it=>keep(it,f)).map(it=>[it.art,it.name||'',r1(faceShip(it,f))]);
+    const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Привезти, кор.'],...rows]);
+    ws['!cols']=[{wch:26},{wch:48},{wch:14}];return ws;};
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,wsOf(faceOf('ip')),'ИП');
+  XLSX.utils.book_append_sheet(wb,wsOf(faceOf('ooo')),'ООО');
   XLSX.writeFile(wb,`Сводная_заявка_${WEEK}_${String(sup).trim().replace(/[\\/:*?"<>|]+/g,'_')}.xlsx`);}
 
 if(BA_AUTH.has(SUPABASE_URL))go();
