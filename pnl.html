@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beauty Art — P&amp;L</title>
+    <link href="https://fonts.googleapis.com/css2?family=Forum&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Forum', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #78A6C7 0%, #E33D78 50%, #7D3673 100%);
+            background-attachment: fixed; min-height: 100vh; padding: 16px; color: #1C0D2E; }
+        .container { max-width: 1700px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+        /* === ШАПКА — как на остальных страницах === */
+        .header { display: flex; align-items: center; gap: 20px; padding: 14px 26px; background: rgba(255,255,255,.15);
+            backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+            border-radius: 16px; border: 1px solid rgba(255,255,255,.3); box-shadow: 0 8px 32px rgba(28,13,46,.2); }
+        .logo-link { display: inline-block; flex: 0 0 auto; }
+        .logo { width: 52px; height: auto; filter: drop-shadow(0 4px 8px rgba(0,0,0,.2)); transition: transform .3s ease; display: block; }
+        .logo-link:hover .logo { transform: scale(1.1); }
+        .company-name { font-family: 'Forum', serif; font-size: 1.8em; font-weight: 400; color: #fff; text-shadow: 0 2px 8px rgba(28,13,46,.4); letter-spacing: 2px; }
+
+        #app { display: flex; flex-direction: column; gap: 16px; }
+        .wrap { background: #fff; border-radius: 16px; padding: 20px 26px; box-shadow: 0 10px 30px rgba(28,13,46,.3); }
+        h1 { font-weight: 400; font-size: 1.6em; color: #1C0D2E; margin-bottom: 6px; }
+        .sub { color: #94a3b8; font-size: .9em; margin-bottom: 14px; }
+        .controls { display: flex; gap: 14px 22px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+        .ctl { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ctl-label { font-size: .92em; color: #666; }
+        .tabs { display: inline-flex; border: 2px solid rgba(84,66,115,.2); border-radius: 10px; padding: 2px; gap: 2px; }
+        .tab { font-family: 'Forum'; font-size: 1em; color: #544273; background: transparent; border: none; border-radius: 8px; padding: 5px 14px; cursor: pointer; }
+        .tab:hover { background: rgba(84,66,115,.08); }
+        .tab.on { background: linear-gradient(90deg,#78A6C7,#E33D78); color: #fff; }
+        .tab:disabled { opacity: .35; cursor: not-allowed; }
+        .nav-btn { font-family: 'Forum'; font-size: 1em; color: #544273; background: #fff; border: 2px solid rgba(84,66,115,.2);
+            border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+        .nav-btn:hover:not(:disabled) { border-color: #E33D78; color: #E33D78; }
+        .nav-btn:disabled { opacity: .35; cursor: default; }
+
+        .err { color: #E33D78; font-size: .92em; margin: 8px 0; }
+        .empty { padding: 34px 10px; text-align: center; color: #94a3b8; line-height: 1.6; }
+        code { font-size: .9em; background: rgba(84,66,115,.07); padding: 0 5px; border-radius: 4px; }
+
+        /* === ТАБЛИЦА P&L === */
+        .tbl-wrap { overflow-x: auto; margin-top: 6px; }
+        table { border-collapse: collapse; width: 100%; font-size: .93em; }
+        th, td { padding: 6px 10px; border-bottom: 1px dashed #cbd5e1; white-space: nowrap; }
+        th { font-weight: 400; color: #666; text-align: right; position: sticky; top: 0; background: #fff; z-index: 2; }
+        th.st, td.st { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; min-width: 250px; }
+        th.st { z-index: 3; }
+        td { text-align: right; font-variant-numeric: tabular-nums; }
+        tr.grp td { background: rgba(120,166,199,.14); color: #544273; font-size: .96em; letter-spacing: .3px;
+            border-bottom: 2px solid rgba(84,66,115,.25); }
+        tr.grp td.st { background: rgba(120,166,199,.14); position: sticky; left: 0; }
+        tr.tot td { border-top: 2px solid rgba(84,66,115,.3); background: #f8f9fb; }
+        tr.tot td.st { background: #f8f9fb; font-weight: 700; }
+        tr.pnl td { border-top: 2px solid rgba(84,66,115,.3); background: #f8f9fb; }
+        tr.pnl td.st { background: #f8f9fb; font-weight: 700; }
+        td.neg { color: #E33D78; }
+        td.muted, th.muted { color: #cbd5e1; }
+        td.good { color: #16a34a; }
+        td.bad { color: #dc2626; }
+
+        details.method { margin-top: 16px; font-size: .94em; color: #544273; line-height: 1.55; }
+        details.method > summary { cursor: pointer; font-size: 1.05em; color: #1C0D2E; }
+        details.method li { margin: 4px 0 4px 20px; }
+
+        .hide { display: none !important; }
+        /* вход — как на других страницах */
+        .login-box{max-width:400px;margin:60px auto;background:#fff;border-radius:16px;padding:40px;box-shadow:0 10px 40px rgba(28,13,46,.3);border:2px solid rgba(84,66,115,.2);text-align:center;box-sizing:border-box}
+        .login-logo{width:80px;height:auto;margin-bottom:15px}
+        .login-title{font-family:'Forum',serif;font-size:1.8em;color:#1C0D2E;margin-bottom:10px}
+        .login-subtitle{color:#666;font-size:.95em;margin-bottom:25px;font-family:'Forum',serif}
+        .password-input{width:100%;padding:14px 16px;border:2px solid rgba(84,66,115,.2);border-radius:10px;font-size:1em;font-family:'Forum',serif;margin-bottom:15px;box-sizing:border-box;color:#1C0D2E}
+        .password-input:focus{outline:none;border-color:#E33D78}
+        .login-btn{width:100%;padding:14px;background:linear-gradient(135deg,#78A6C7,#E33D78);color:#fff;border:none;border-radius:10px;font-size:1.05em;font-family:'Forum',serif;cursor:pointer;transition:all .3s}
+        .login-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(227,61,120,.4)}
+        .error-message{display:none;color:#E33D78;font-size:.9em;margin-top:15px;font-family:'Forum',serif}
+        @media (max-width: 700px) { body { padding: 10px; } .wrap { padding: 16px; } .company-name { font-size: 1.5em; } th.st, td.st { min-width: 170px; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="https://maximsnz.github.io/beautyart-home/index.html" class="logo-link" title="На главную">
+                <img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art Logo" class="logo">
+            </a>
+            <div class="company-name">Beauty Art</div>
+        </div>
+
+        <div class="login-box hide" id="login">
+            <img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art Logo" class="login-logo">
+            <div class="login-title">Закрытый раздел</div>
+            <div class="login-subtitle">Введите почту и пароль для доступа</div>
+            <input type="email" id="email" class="password-input" placeholder="Почта" autocomplete="username" onkeypress="if(event.key==='Enter')go()">
+            <input type="password" id="pwd" class="password-input" placeholder="Пароль" autocomplete="current-password" onkeypress="if(event.key==='Enter')go()">
+            <button class="login-btn" onclick="go()">Войти</button>
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+
+        <div class="hide" id="app">
+            <div class="wrap">
+                <h1>P&amp;L</h1>
+                <div class="sub" id="meta">доходы и расходы по статьям начислений Ozon, по месяцам · базис — день начисления (charge_date)</div>
+
+                <div class="controls">
+                    <div class="ctl">
+                        <span class="ctl-label">Юрлицо:</span>
+                        <div class="tabs" id="entTabs">
+                            <button class="tab on" data-ent="ip" onclick="setEnt('ip')">ИП</button>
+                            <button class="tab" data-ent="ooo" onclick="setEnt('ooo')">ООО</button>
+                            <button class="tab" data-ent="all" onclick="setEnt('all')">ИП + ООО</button>
+                        </div>
+                    </div>
+                    <div class="ctl" style="margin-left:auto">
+                        <button class="nav-btn" id="mPrev" onclick="shiftWin(-1)" title="Раньше">◀</button>
+                        <span class="ctl-label" id="mRange"></span>
+                        <button class="nav-btn" id="mNext" onclick="shiftWin(1)" title="Позже">▶</button>
+                    </div>
+                </div>
+
+                <div class="err" id="err"></div>
+                <div id="tbl"></div>
+
+                <details class="method">
+                    <summary>Методология</summary>
+                    <ul>
+                        <li><b>Источник</b> — начисления Ozon (таблица <code>ozon_charges</code>), свёрнутые базой по месяцу и типу начисления в представлении
+                            <code>pnl_charges_monthly</code> (месяц — по дню начисления, <code>charge_date</code>, как в отчёте «Начисления» кабинета).</li>
+                        <li><b>Доходы</b> — строки «Выручка» и «Возврат выручки». <b>Расходы</b> — остальные типы начислений (вознаграждение Ozon, логистика, услуги партнёров и т. д.),
+                            суммы показываются как есть (у расходов — со знаком «минус», у возвратов начислений — «плюс»).</li>
+                        <li><b>PNL до себестоимости</b> = все доходы минус все расходы Ozon. Ниже себестоимости, рекламы и налога здесь пока нет — это следующие шаги.</li>
+                        <li>Юрлицо «ИП + ООО» — свод: строки двух баз складываются по месяцу и статье.</li>
+                        <li>Пока в P&amp;L только данные Ozon. Прочие расходы (аренда, ФОТ и т. п.) не входят.</li>
+                    </ul>
+                </details>
+            </div>
+        </div>
+    </div>
+
+<script src="auth.js?v=20261021"></script>
+<script>
+// P&L (23.12.2026) — раздел «Управление компанией» главной. Черновик: доходы и расходы Ozon по статьям начислений, по месяцам.
+// Читает представление pnl_charges_monthly (обе базы); «ИП + ООО» — свод. В базу не пишет. Вход — общий (auth.js).
+const BASES={
+  ip:{name:'ИП',url:'https://jvoofakrkhzoblhhuyvr.supabase.co',anon:'sb_publishable_IA4ReUU9xTL7hb_sbsHaFA_LPATJazE'},
+  ooo:{name:'ООО',url:'https://jaruwkpugxybwcsalhgr.supabase.co',anon:'sb_publishable_09rFaH3adGXnEO3-cybX9A_eK_mCnW0'}};
+const SUPABASE_URL=BASES.ip.url;
+const HD={apikey:BASES.ip.anon,Authorization:'Bearer '+BASES.ip.anon};
+const HD2={apikey:BASES.ooo.anon,Authorization:'Bearer '+BASES.ooo.anon};
+
+const AVAIL={ip:false,ooo:false};
+const DATA={ip:{},ooo:{}};                 // DATA[база][месяц][тип] = сумма, ₽
+let MONTHS=[];                             // все месяцы (объединение баз), 'YYYY-MM', по возрастанию
+let WIN=0;                                 // начало окна (индекс в MONTHS)
+const WINN=12;                             // сколько месяцев в окне
+let ENT='ip';
+
+const MON=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const INCOME=new Set(['Выручка','Возврат выручки']);
+// порядок статей расходов: известные — первыми, остальные — по алфавиту
+const PREF=['Вознаграждение за продажу','Возврат вознаграждения','Эквайринг','Услуги партнёров','Программы партнёров',
+  'Баллы за скидки','Услуги доставки','Обработка отправления','Другие услуги и штрафы','Продвижение бренда','Продвижение и реклама'];
+
+const nf=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>{v=Number(v)||0;if(!v)return '—';return (v<0?'−':'')+nf.format(Math.abs(v));};
+const fmtPct=v=>Number.isFinite(v)?(v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',')+' %':'—';
+const mlabel=m=>MON[+m.slice(5,7)-1]+' '+m.slice(2,4);
+const ymOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+
+async function getAll(base,path){let out=[],off=0;const u=BASES[base].url,h=base==='ooo'?HD2:HD;
+  for(;;){const r=await fetch(u+'/rest/v1/'+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:h});
+    if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e;}
+    const j=await r.json();out=out.concat(j);if(j.length<1000)break;off+=1000;}return out;}
+
+async function loadBase(base){
+  const rows=await getAll(base,'pnl_charges_monthly?select=month,charge_type,amount&order=month.asc,charge_type.asc');
+  const m={};
+  rows.forEach(x=>{const mo=x.month,t=x.charge_type||'—';if(!mo)return;(m[mo]=m[mo]||{})[t]=(m[mo][t]||0)+Number(x.amount||0);});
+  return m;
+}
+
+// ===== рендер =====
+function viewOf(ent){
+  if(ent==='ip')return DATA.ip;
+  if(ent==='ooo')return DATA.ooo;
+  const out={};
+  ['ip','ooo'].forEach(b=>{for(const m in DATA[b]){out[m]=out[m]||{};for(const t in DATA[b][m])out[m][t]=(out[m][t]||0)+DATA[b][m][t];}});
+  return out;
+}
+function typesOf(view){
+  const inc=new Set(),exp=new Set();
+  for(const m in view)for(const t in view[m]){if(INCOME.has(t))inc.add(t);else exp.add(t);}
+  const incArr=[...inc].sort((a,b)=>['Выручка','Возврат выручки'].indexOf(a)-['Выручка','Возврат выручки'].indexOf(b));
+  const expArr=[...exp].sort((a,b)=>{const ia=PREF.indexOf(a),ib=PREF.indexOf(b);
+    if(ia>=0||ib>=0)return (ia<0?99:ia)-(ib<0?99:ib);return a.localeCompare(b,'ru');});
+  return {incArr,expArr};
+}
+function render(){
+  const view=viewOf(ENT);
+  const err=document.getElementById('err'); err.textContent='';
+  const tbl=document.getElementById('tbl');
+  const winMonths=MONTHS.slice(WIN,WIN+WINN);
+  document.getElementById('mRange').textContent=winMonths.length?mlabel(winMonths[0])+' — '+mlabel(winMonths[winMonths.length-1]):'';
+  document.getElementById('mPrev').disabled=WIN<=0;
+  document.getElementById('mNext').disabled=WIN>=Math.max(0,MONTHS.length-WINN);
+  if(!winMonths.length){tbl.innerHTML='<div class="empty">Данных начислений пока нет.</div>';return;}
+
+  const {incArr,expArr}=typesOf(view);
+  const sum=(t,ms)=>ms.reduce((a,m)=>a+((view[m]&&view[m][t])||0),0);
+  const row=(t,cls,valFn)=>{let cells='';for(const m of winMonths){const v=(view[m]&&view[m][t])||0;cells+=`<td class="${cls(v)}">${valFn(v)}</td>`;}
+    cells+=`<td class="${cls(sum(t,winMonths))}">${valFn(sum(t,winMonths))}</td>`;
+    return `<tr><td class="st">${esc(t)}</td>${cells}</tr>`;};
+
+  let h='<div class="tbl-wrap"><table><thead><tr><th class="st">Статья</th>'
+    +winMonths.map(m=>`<th>${mlabel(m)}</th>`).join('')+'<th>Итого</th></tr></thead><tbody>';
+
+  h+='<tr class="grp"><td class="st">Доходы</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+  incArr.forEach(t=>h+=row(t,v=>v<0?'neg':'',fmt));
+
+  h+='<tr class="grp"><td class="st">Расходы Ozon</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+  if(expArr.length)expArr.forEach(t=>h+=row(t,v=>v>0?'good':(v<0?'neg':''),fmt));
+  else h+='<tr><td class="st muted">нет начислений-расходов</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+
+  // итоги
+  const pnl=(m)=>{let s=0;const mm=view[m]||{};for(const t in mm)s+=mm[t];return s;};
+  const rev=(m)=>{let s=0;const mm=view[m]||{};INCOME.forEach(t=>s+=(mm[t]||0));return s;};
+  const pnlCells=winMonths.map(m=>pnl(m));
+  const pnlAll=pnlCells.reduce((a,b)=>a+b,0);
+  h+='<tr class="grp"><td class="st">Итоги</td><td colspan="'+(winMonths.length+1)+'"></td></tr>';
+  h+='<tr class="pnl"><td class="st">PNL до себестоимости</td>'
+    +pnlCells.map(v=>`<td class="${v<0?'neg':(v>0?'good':'')}">${fmt(v)}</td>`).join('')
+    +`<td class="${pnlAll<0?'neg':(pnlAll>0?'good':'')}">${fmt(pnlAll)}</td></tr>`;
+  h+='<tr class="tot"><td class="st">Маржинальность до себестоимости, %</td>'
+    +winMonths.map(m=>{const r=rev(m);return `<td>${r?fmtPct(pnl(m)/r*100):'—'}</td>`;}).join('')
+    +`<td>${(()=>{const r=winMonths.reduce((a,m)=>a+rev(m),0);return r?fmtPct(pnlAll/r*100):'—';})()}</td></tr>`;
+
+  h+='</tbody></table></div>';
+  tbl.innerHTML=h;
+}
+
+function setEnt(e){
+  if(e==='ooo'&&!AVAIL.ooo){document.getElementById('err').textContent='Нет входа в базу ООО — выйдите и войдите снова (почта и пароль те же).';return;}
+  ENT=e;
+  document.querySelectorAll('#entTabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.ent===e));
+  render();
+}
+function shiftWin(d){WIN=Math.max(0,Math.min(Math.max(0,MONTHS.length-WINN),WIN+d));render();}
+
+async function refresh(){
+  const err=document.getElementById('err'); const tbl=document.getElementById('tbl');
+  try{
+    DATA.ip=await loadBase('ip'); AVAIL.ip=true;
+  }catch(e){
+    if(e.status===404){tbl.innerHTML='<div class="empty">Нет представления <b>pnl_charges_monthly</b>.<br>Запустите <code>sql/2026-12-23_pnl_charges_monthly.sql</code> в SQL Editor — в базах ИП и ООО.</div>';return;}
+    tbl.innerHTML='<div class="empty">Ошибка загрузки (ИП): '+esc(e.message)+'</div>';return;
+  }
+  if(AVAIL.ooo){try{DATA.ooo=await loadBase('ooo');}catch(e){DATA.ooo={};err.textContent='База ООО недоступна: '+e.message;}}
+  const set=new Set();['ip','ooo'].forEach(b=>Object.keys(DATA[b]).forEach(m=>set.add(m)));
+  MONTHS=[...set].sort();
+  if(!MONTHS.length){tbl.innerHTML='<div class="empty">Данных начислений пока нет.</div>';return;}
+  WIN=Math.max(0,MONTHS.length-WINN);
+  document.getElementById('meta').textContent='доходы и расходы по статьям начислений Ozon, по месяцам · базис — день начисления (charge_date)'
+    +' · месяцев с данными: '+MONTHS.length+' · обновлено: '+new Date().toLocaleString('ru-RU');
+  render();
+}
+
+// === вход (auth.js — общий для всех страниц); после входа — обе базы ===
+async function go(){
+  if(!await BA_AUTH.login(BASES.ip.url,HD)){document.getElementById('login').classList.remove('hide');document.getElementById('pwd').value='';return;}
+  AVAIL.ip=true;
+  try{AVAIL.ooo=await BA_AUTH.login(BASES.ooo.url,HD2);}catch(e){AVAIL.ooo=false;}
+  document.getElementById('login').classList.add('hide');
+  document.getElementById('app').classList.remove('hide');
+  if(!AVAIL.ooo){
+    document.getElementById('err').textContent='Нет входа в базу ООО — доступно только ИП; для свода выйдите и войдите снова (почта и пароль те же).';
+    document.querySelectorAll('#entTabs .tab').forEach(b=>{if(b.dataset.ent!=='ip')b.disabled=true;});
+  }
+  await refresh();
+}
+if(BA_AUTH.has(SUPABASE_URL))go();else document.getElementById('login').classList.remove('hide');
+</script>
+</body>
+</html>
