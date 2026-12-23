@@ -658,17 +658,20 @@ async function exportShip(kind){
       const C={};cm.forEach(c=>C[c.chrt_id]=c.comment||'');   // 18.12.2026: комментарий товара → в столбец «Комментарий фулфилмент»
       // 18.12.2026: «шк короб» для WB берём из базы Ozon (товар тот же): сперва по артикулу (надёжно),
       // запасной путь — по точному штрихкоду (у БИНОВИ raw-штрихкоды пересекаются между товарами — по ним нельзя)
-      const AR={},BX={};[...ozI,...ozO].forEach(p=>{ if(!p.box_barcode)return;
-        const k=norm(p.offer_id); if(k&&!AR[k])AR[k]=p.box_barcode;
-        if(p.barcode){const b=String(p.barcode).trim(); if(!BX[b])BX[b]=p.box_barcode;} });
-      const boxOf=p=>{ const a=norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:''));
-        return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
+      // 23.12.2026: «шк упаковки» для WB — тоже только из базы Ozon (по артикулу, иначе по совпадению ШК), иначе пусто; ШК WB не подставляем
+      const AR={},BX={},BR={},BBS=new Set();
+      [...ozI,...ozO].forEach(p=>{ const k=norm(p.offer_id), b=p.barcode?String(p.barcode).trim():'';
+        if(b){ BBS.add(b); if(k&&!BR[k])BR[k]=b; }
+        if(p.box_barcode){ if(k&&!AR[k])AR[k]=p.box_barcode; if(b&&!BX[b])BX[b]=p.box_barcode; } });
+      const artOf=p=>norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:''));
+      const boxOf=p=>{ const a=artOf(p); return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
+      const bcOf=p=>{ const a=artOf(p); return BR[a]||bcs([p.barcode,...(p.barcodes||[])]).find(b=>BBS.has(b))||''; };
       const by={};
       dist.forEach(d=>{ const b=Number(d.boxes)||0; if(b<=0)return; (by[d.sc]=by[d.sc]||[]).push({...d,b}); });
       Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0],'ru')).forEach(([sc,rows])=>{
         const a=rows.sort((x,y)=>String(P[x.chrt_id]?.vendor_code||'').localeCompare(String(P[y.chrt_id]?.vendor_code||''))).map(d=>{
           const p=P[d.chrt_id]||{}, l=L[d.chrt_id]||{}, art=String(p.vendor_code||p.chrt_id)+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'');
-          return [p.title||art,p.supplier||'—',String(p.barcode||''),boxOf(p), d.b, d.b*(Number(l.box_qty)||0), '', C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):'')]; });
+          return [p.title||art,p.supplier||'—',bcOf(p),boxOf(p), d.b, d.b*(Number(l.box_qty)||0), '', C[d.chrt_id]||'', (Number(p.boxes_per_pallet)>0?d.b/Number(p.boxes_per_pallet):'')]; });
         shipSheet(wb,sc,a,SHIP_H_WB,SHIP_W_WB);
       });
       await shipSave(wb,`Отгрузка_WB_${WEEK}.xlsx`,err); return;
@@ -731,9 +734,15 @@ async function exportReceipt(kind){
         getAll('ip','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[]),
         getAll('ooo','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[])]);
       const P={};wp.forEach(p=>P[p.chrt_id]=p);
-      const AR={},BX={};[...ozI,...ozO].forEach(p=>{ if(!p.box_barcode)return; const k=norm(p.offer_id); if(k&&!AR[k])AR[k]=p.box_barcode; if(p.barcode){const b=String(p.barcode).trim(); if(!BX[b])BX[b]=p.box_barcode;} });
-      const boxOf=p=>{ const a=norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'')); return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
-      dist.forEach(d=>{ const p=P[d.chrt_id]||{}, bc=String(p.barcode||'').trim();
+      // 23.12.2026: ШК упаковки для WB — только из базы Ozon (по артикулу, иначе по совпадению ШК), иначе пусто; ШК WB не подставляем
+      const AR={},BX={},BR={},BBS=new Set();
+      [...ozI,...ozO].forEach(p=>{ const k=norm(p.offer_id), b=p.barcode?String(p.barcode).trim():'';
+        if(b){ BBS.add(b); if(k&&!BR[k])BR[k]=b; }
+        if(p.box_barcode){ if(k&&!AR[k])AR[k]=p.box_barcode; if(b&&!BX[b])BX[b]=p.box_barcode; } });
+      const artOf=p=>norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:''));
+      const boxOf=p=>{ const a=artOf(p); return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
+      const bcOf=p=>{ const a=artOf(p); return BR[a]||bcs([p.barcode,...(p.barcodes||[])]).find(b=>BBS.has(b))||''; };
+      dist.forEach(d=>{ const p=P[d.chrt_id]||{}, bc=bcOf(p);
         add(bc||('w:'+d.chrt_id),bc,p.title||'',p.supplier||'—',boxOf(p),Number(d.boxes)||0); });
     }
     const rows=Object.values(agg);
