@@ -153,7 +153,7 @@
                         <li><b>Себестоимость</b> — себестоимость проданного (<code>cf_daily.cogs</code>). <b>Налог</b> — 3 % от выручки (корпоративная ставка).</li>
                         <li><b>Все расходы</b> — сумма всех статей расходов (удержания Ozon, включая начисления <b>без товара</b> — хранение, подписки и пр., + себестоимость + реклама + налог). <b>Итого</b> = Выручка − Все расходы.
                             Маржа CF (<code>cf_daily.mar</code>) считается по товарам и расходы без товара не учитывает — поэтому «Итого» здесь ≤ маржи CF на их сумму.</li>
-                        <li>Пока только данные Ozon. Прочие расходы (аренда, ФОТ и т. п.) не входят.</li>
+                        <li>Пока только данные Ozon. Прочие расходы (аренда, ФОТ и т. п.) не входят. История — <b>с сентября 2026</b> (август убран: неполные данные CF).</li>
                     </ul>
                 </details>
             </div>
@@ -178,6 +178,7 @@ const AVAIL={ip:false,ooo:false};
 const DATA={ch:{ip:{},ooo:{}},ni:{ip:{},ooo:{}},cf:{ip:{},ooo:{}},ads:{ip:{},ooo:{}}};
 const MISS=new Set();                       // отсутствующие представления
 let MONTHS=[], WIN=0; const WINN=12;
+const PNL_START='2026-09';                  // история P&L — с сентября 2026 (август убран: неполные данные CF; решение владельца 23.12.2026)
 let ENT='ip';
 const EXPAND=new Set();
 
@@ -360,7 +361,7 @@ async function refresh(){
   catch(e){ tbl.innerHTML='<div class="empty">Ошибка загрузки (ИП): '+esc(e.message)+'</div>'; return; }
   if(AVAIL.ooo){try{ const d=await loadBase('ooo'); DATA.ch.ooo=d.ch; DATA.ni.ooo=d.ni; DATA.cf.ooo=d.cf; DATA.ads.ooo=d.ads; }catch(e){DATA.ch.ooo={};DATA.ni.ooo={};DATA.cf.ooo={};DATA.ads.ooo={};}}
   const set=new Set([...Object.keys(DATA.ch.ip),...Object.keys(DATA.ch.ooo),...Object.keys(DATA.ni.ip),...Object.keys(DATA.ni.ooo),...Object.keys(DATA.cf.ip),...Object.keys(DATA.cf.ooo),...Object.keys(DATA.ads.ip),...Object.keys(DATA.ads.ooo)]);
-  MONTHS=[...set].sort();
+  MONTHS=[...set].filter(m=>m>=PNL_START).sort();
   if(!MONTHS.length){tbl.innerHTML='<div class="empty">Данных пока нет.<br>Проверьте, что в обеих базах запущен <code>sql/2026-12-23_pnl_views.sql</code>.</div>';return;}
   WIN=Math.max(0,MONTHS.length-WINN);
   document.getElementById('meta').textContent='доходы и расходы Ozon по статьям, по месяцам · базис — день начисления'
