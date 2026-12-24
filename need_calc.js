@@ -166,8 +166,8 @@ async function needLoadWB(url,hd,month){
   // последнюю дату снимка остатков берём одним запросом (21.12.2026: через пагинатор тянулась вся таблица — ~2 с тормоза)
   const last=await fetch(url+'/rest/v1/wb_stock_history?select=report_date&order=report_date.desc&limit=1',{headers:hd}).then(r=>r.ok?r.json():[]).catch(()=>[]), snap=last[0]?.report_date||null;
   const pm=[...new Set([needIso(month).from.slice(0,7),month,nAddM(month,1),nAddM(month,2),nAddM(month,3)])];
-  const [pr,st,od,sp,sg,ms,wk,lt,pl,nd]=await Promise.all([
-    get('/rest/v1/wb_products?select=chrt_id,vendor_code,tech_size,title,subject,supplier,box_qty,archived,wb_archived,wb_trash&order=chrt_id'),
+  const [pr,st,od,sp,sg,ms,wk,lt,pl,nd,oz]=await Promise.all([
+    get('/rest/v1/wb_products?select=chrt_id,vendor_code,tech_size,title,subject,supplier,barcode,barcodes,box_qty,archived,wb_archived,wb_trash&order=chrt_id'),
     snap?get(`/rest/v1/wb_stock_history?select=barcode,warehouse_name,chrt_id,qty&report_date=eq.${snap}&order=barcode,warehouse_name`):[],
     get(`/rest/v1/wb_orders?select=srid,chrt_id&source=eq.feed&order_day=gte.${msk(-DD)}&order_day=lte.${msk(-1)}&order=srid`),
     get('/rest/v1/wb_supplies?select=supply_id,status_id&order=supply_id'),
@@ -176,11 +176,18 @@ async function needLoadWB(url,hd,month){
     get('/rest/v1/wb_purchase_weeks?select=week,status&order=week.desc'),
     get(`/rest/v1/wb_lead_times?select=*&region=eq.${encodeURIComponent(NEED_WB)}`),
     get(`/rest/v1/wb_sales_plan?select=month,chrt_id,plan_qty&month=in.(${pm.map(m=>'"'+m+'"').join(',')})&order=month,chrt_id`),
-    get(`/rest/v1/wb_purchase_needs?select=*&month=eq.${month}&order=chrt_id`)
+    get(`/rest/v1/wb_purchase_needs?select=*&month=eq.${month}&order=chrt_id`),
+    get('/rest/v1/products?select=offer_id,barcode,short_name,archived&order=offer_id')
   ]);
   const offerOf=p=>{const sz=String(p.tech_size||'').trim();return String(p.vendor_code||p.chrt_id)+(sz&&sz!=='0'?' · '+sz:'');};
   const grp=p=>{ const r=NEED_GRP_BY_OFFER.find(([re])=>re.test(p.vendor_code||'')); if(r) return r[1]; const c=p.subject||'Без категории'; return NEED_GRP_MERGE[c]||c; };
-  const prod=pr.filter(p=>!p.archived&&!p.wb_archived&&!p.wb_trash).map(p=>({product_id:p.chrt_id,offer_id:offerOf(p),name:p.title||'',supplier:p.supplier,box_qty:p.box_qty,grp:grp(p),m:'m1'}));
+  // короткое имя WB — из базы Ozon по совпадению (ШК, иначе артикул vendor_code-размер = offer_id); 24.12.2026
+  const nz=s=>String(s||'').trim().toUpperCase().replace(/М/g,'M').replace(/Х/g,'X').replace(/С/g,'S');
+  const bcOf=v=>(Array.isArray(v)?v:String(v||'').split(/[,;\s]+/)).map(x=>String(x).trim()).filter(Boolean);
+  const ozBc={},ozArt={};
+  oz.filter(p=>!p.archived).forEach(p=>{ const sh=p.short_name||''; bcOf(p.barcode).forEach(b=>{ if(!(b in ozBc)) ozBc[b]=sh; }); const a=nz(p.offer_id); if(a&&!(a in ozArt)) ozArt[a]=sh; });
+  const shortOf=p=>{ const sz=String(p.tech_size||'').trim(), a=nz(String(p.vendor_code||'')+(sz&&sz!=='0'?'-'+sz:'')); return [...bcOf(p.barcode),...bcOf(p.barcodes)].map(b=>ozBc[b]).find(x=>x)||ozArt[a]||''; };
+  const prod=pr.filter(p=>!p.archived&&!p.wb_archived&&!p.wb_trash).map(p=>({product_id:p.chrt_id,offer_id:offerOf(p),name:p.title||'',short_name:shortOf(p),supplier:p.supplier,box_qty:p.box_qty,grp:grp(p),m:'m1'}));
   const dem={}, D=id=>(dem[id]=dem[id]||{[NEED_WB]:{ads:0,av:0,tr:0}})[NEED_WB];
   st.forEach(x=>{ if(x.chrt_id==null||PSEUDO.test(x.warehouse_name)) return; D(x.chrt_id).av+=x.qty; });
   od.forEach(x=>{ if(x.chrt_id!=null) D(x.chrt_id).ads+=1/DD; });
