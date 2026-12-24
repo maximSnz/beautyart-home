@@ -280,7 +280,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="need_calc.js?v=20261222"></script>
+<script src="need_calc.js?v=20261224"></script>
 <script src="auth.js?v=20261021"></script>
 <script>
 // Потребность месяца — единая для всех лиц (Ozon ИП + Ozon ООО + WB). Вёрстка: 17.12.2026.
@@ -667,7 +667,7 @@ function exportSup(i){
   if(!window.XLSX){ document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
   const rp=reqParts();
   const listOf=src=>MODEL[src].filter(p=>(p.supplier||'—')===sup&&(F==='all'||keyOf(p)===F)&&(!rp||rp.has(keyOf(p)))&&(p.need||0)>0).sort((a,b)=>String(a.offer_id).localeCompare(String(b.offer_id)));
-  const wsOf=list=>{ const rows=list.map(p=>[p.offer_id,p.name||'',(p.need||0)*(p.box_qty||0),p.need]); const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]); ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}]; return ws; };
+  const wsOf=list=>{ const rows=list.map(p=>[p.offer_id,p.short_name||p.name||'',(p.need||0)*(p.box_qty||0),p.need]); const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]); ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}]; return ws; };
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, wsOf(listOf('ip').concat(listOf('wb'))), 'ИП');
   XLSX.utils.book_append_sheet(wb, wsOf(listOf('ooo')), 'ООО');

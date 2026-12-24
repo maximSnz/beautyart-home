@@ -124,7 +124,7 @@ async function needLoad(url,hd,month){
   const get=async path=>{ let out=[],off=0; for(;;){ const r=await fetch(url+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:hd}); if(!r.ok) throw new Error(path.split('?')[0].replace('/rest/v1/','')+' HTTP '+r.status); const j=await r.json(); out=out.concat(j); if(j.length<1000) break; off+=1000; } return out; };
   const pm=[...new Set([needIso(month).from.slice(0,7),month,nAddM(month,1),nAddM(month,2),nAddM(month,3)])];
   const [pr,dm,ms,wk,lt,pl,nd]=await Promise.all([
-    get('/rest/v1/products?select=product_id,offer_id,name,supplier,box_qty,archived,type_id:raw->>type_id,sku:raw->>sku&order=product_id'),
+    get('/rest/v1/products?select=product_id,offer_id,name,short_name,supplier,box_qty,archived,type_id:raw->>type_id,sku:raw->>sku&order=product_id'),
     get('/rest/v1/cluster_demand?select=product_id,cluster,ads_cluster,available,transit,updated_at&order=product_id,cluster'),
     get('/rest/v1/purchase_need_months?select=*&order=month'),
     get('/rest/v1/purchase_weeks?select=week,status&order=week.desc'),
