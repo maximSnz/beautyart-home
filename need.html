@@ -280,7 +280,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="need_calc.js?v=20261224"></script>
+<script src="need_calc.js?v=20261224b"></script>
 <script src="auth.js?v=20261021"></script>
 <script>
 // Потребность месяца — единая для всех лиц (Ozon ИП + Ozon ООО + WB). Вёрстка: 17.12.2026.
@@ -684,9 +684,9 @@ function stepPopRender(){
   const pop=document.getElementById('stepPop'); if(STEP_I<0)return;
   const i=STEP_I, st=ST(), cur=st?STAGES.findIndex(s=>s[0]===st):-1, fwd=i===cur+1, back=i<cur;
   const act=back?'↩ Вернуть сюда':(i===2&&st==='at_buyer'?'Отметить согласованной':'');
-  const rowCreate=p=>`<div class="spr"><b>${p.label}</b>`+(made(p.k)?`<span class="done">✓ заявка создана</span>`:`<button class="btn2" onclick="createPart('${p.k}')">Создать заявку</button>`)+`</div>`;
-  const rowSend=p=>`<div class="spr"><b>${p.label}</b>`+(made(p.k)?(sent(p.k)?`<span class="done">✓ отправлено</span>`:`<button class="btn2" onclick="sendPart('${p.k}')">Отправить закупщику</button>`):`<span class="mute">заявка не создана</span>`)+`</div>`;
-  const rows=i===0?PARTS.map(rowCreate).join(''):(i===1?PARTS.map(rowSend).join(''):'');
+  // 24.12.2026: и «Создать заявку», и «Отправить закупщику» — в меню стадии менеджера (как в заявке), а не на стадии «Закупщик»
+  const rowMgr=p=>`<div class="spr"><b>${p.label}</b>`+(made(p.k)?(sent(p.k)?`<span class="done">✓ отправлено</span>`:`<button class="btn2" onclick="sendPart('${p.k}')">Отправить закупщику</button>`):`<button class="btn2" onclick="createPart('${p.k}')">Создать заявку</button>`)+`</div>`;
+  const rows=i===0?PARTS.map(rowMgr).join(''):'';
   pop.innerHTML=`<div class="spt">${esc(STAGES[i][1])}</div>`+rows+(act?`<div class="spa"><button class="btn2" onclick="stepGo(${i})">${esc(act)}</button></div>`:'');
   pop.classList.add('on');
 }
@@ -707,17 +707,36 @@ async function sendPart(k){
   try{ for(const s of p.srcs){ if(!SRCST(s)){ await upsert(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',[{month:MONTH,status:'draft'}],'month'); } }
     if(HAS_PLAN){ const parts={...(PLAN.parts||{})}; parts[k]={...(parts[k]||{}),created:true,sent:true};
       const all=PARTS.every(x=>parts[x.k]&&parts[x.k].sent);
-      await upsert('ip','purchase_needs_month',[{month:MONTH,status:all?'at_buyer':(PLAN.status||'draft'),parts,...(all?{submitted_at:new Date().toISOString()}:{})}],'month'); }
+      if(all) await snapshotAll();   // 24.12.2026: снимок строк ДО перевода в at_buyer (иначе страница читает пустые строки — всё по нулям)
+      await upsert('ip','purchase_needs_month',[{month:MONTH,status:all?'at_buyer':(PLAN.status||'draft'),parts,...(all?{submitted_at:new Date().toISOString()}:{})}],'month');
+      if(all) await mirrorStatus('at_buyer'); }
     else { MEMPART[k]={...(MEMPART[k]||{}),created:true,sent:true};
-      if(PARTS.every(x=>MEMPART[x.k]&&MEMPART[x.k].sent)){ for(const s of SRCS){ if(SRCST(s)==='draft') await patch(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',`month=eq.${MONTH}`,{status:'at_buyer',submitted_at:new Date().toISOString()}); } } }
+      if(PARTS.every(x=>MEMPART[x.k]&&MEMPART[x.k].sent)){ await snapshotAll();
+        for(const s of SRCS){ if(SRCST(s)==='draft') await patch(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',`month=eq.${MONTH}`,{status:'at_buyer',submitted_at:new Date().toISOString()}); } } }
     await loadMonth();
   }catch(e){ document.getElementById('err').textContent='Не сохранилось: '+e.message; }
+}
+// снимок строк потребности по всем источникам — фиксируется в момент, когда месяц уходит к закупщику (24.12.2026; как nextStage старых страниц)
+async function snapshotAll(){
+  for(const s of SRCS){
+    const list=MODEL[s].filter(x=>!x.nobox); if(!list.length) continue;
+    if(s==='wb') await upsert('ip','wb_purchase_needs', list.map(needRowWB), 'month,chrt_id');
+    else await upsert(SRC[s].base,'purchase_needs', list.map(needRow), 'month,product_id');
+  }
+}
+async function mirrorStatus(status){
+  for(const s of SRCS){ if(SRCST(s)!==status) await patch(SRC[s].base, SRC[s].wb?'wb_purchase_need_months':'purchase_need_months',`month=eq.${MONTH}`,{status,submitted_at:new Date().toISOString()}); }
 }
 
 // ===== правка «Заказа» / «Согласовано» по частям =====
 const rowOf=(src,pid)=>MODEL[src].find(p=>p.product_id===pid);
 function needRow(p){
   const r={month:MONTH,product_id:p.product_id,need_boxes:p.need,box_qty:p.box_qty,plan_qty:p.plan,stock_qty:p.stock,requests_qty:p.reqQty,ads:p.ads??null,days_to_eom:p.dts,calc_boxes:p.calc,unit_cost:p.cost,updated_at:new Date().toISOString()};
+  Object.assign(r,{plan_iso:p.planIso,target_end:p.tEnd,target_start:p.tStart,start_qty:p.start,sell_to_start:p.sell,boost:p.boost||0});
+  return r;
+}
+function needRowWB(p){   // то же, но строка WB — размер (chrt_id)
+  const r={month:MONTH,chrt_id:p.product_id,need_boxes:p.need,box_qty:p.box_qty,plan_qty:p.plan,stock_qty:p.stock,requests_qty:p.reqQty,ads:p.ads??null,days_to_eom:p.dts,calc_boxes:p.calc,unit_cost:p.cost,updated_at:new Date().toISOString()};
   Object.assign(r,{plan_iso:p.planIso,target_end:p.tEnd,target_start:p.tStart,start_qty:p.start,sell_to_start:p.sell,boost:p.boost||0});
   return r;
 }
