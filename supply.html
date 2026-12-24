@@ -58,13 +58,15 @@
  .sec{margin:18px 0 6px;color:#544273;font-size:1.15em}
  .toolbar{display:flex;gap:10px;align-items:center;margin:6px 0 8px;flex-wrap:wrap}
  .toolbar input{flex:1;min-width:220px}
- .scroll{overflow-x:auto}
+ .scroll{overflow:visible}
  table.pt{width:100%;border-collapse:collapse;font-size:.8em;table-layout:fixed}
  table.pt th,table.pt td{padding:5px 6px;border-bottom:1px dashed #cbd5e1;vertical-align:middle}
  table.pt th{color:#666;white-space:normal;line-height:1.15;text-align:center}
  table.pt th.h{background:linear-gradient(90deg,rgba(120,166,199,.18),transparent);color:#544273;font-size:.95em}
  table.pt th.s{background:rgba(120,166,199,.1)}
  table.pt .sep{border-left:1px dashed rgba(84,66,115,.3)}
+ /* закреплённая шапка таблицы (24.12.2026): sticky на весь thead — два ряда шапки липнут как одно целое (приём из need.html) */
+ table.pt thead{position:sticky;top:0;z-index:6;background:#fff;box-shadow:0 2px 0 rgba(84,66,115,.12)}
  td.n{text-align:right;white-space:nowrap}
  table.pt td{overflow-wrap:anywhere}
  table.pt tr.grp td{background:linear-gradient(90deg,rgba(125,54,115,.18),transparent);color:#7D3673;padding-top:10px;border-bottom:2px solid rgba(125,54,115,.25);cursor:pointer;user-select:none}
@@ -77,7 +79,7 @@
  input.num::-webkit-outer-spin-button,input.num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
  input.num{-moz-appearance:textfield;appearance:textfield}
  .tag{display:inline-block;border-radius:5px;padding:0 5px;font-size:.78em;margin-left:4px;background:rgba(84,66,115,.1);color:#544273}
- @media (max-width:900px){ table.pt{min-width:1000px} }
+ @media (max-width:900px){ table.pt{min-width:1000px} .scroll{overflow-x:auto} }
   /* полоса стадий недели и её меню (как на страницах заявок; 18.12.2026) */
   .stepswrap{position:relative}
   .steps{display:flex;gap:6px;margin:8px 0 10px;flex-wrap:wrap}
@@ -278,8 +280,8 @@ async function go(){
 }
 async function loadBase(){
   const [pi,po,pw,wi,wo,ww]=await Promise.all([
-    getAll('ip','products?select=product_id,offer_id,name,supplier,barcode,box_qty,archived&order=product_id'),
-    getAll('ooo','products?select=product_id,offer_id,name,supplier,barcode,box_qty,archived&order=product_id'),
+    getAll('ip','products?select=product_id,offer_id,name,short_name,supplier,barcode,box_qty,archived&order=product_id'),
+    getAll('ooo','products?select=product_id,offer_id,name,short_name,supplier,barcode,box_qty,archived&order=product_id'),
     getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,supplier,barcode,barcodes,box_qty,archived,wb_archived,wb_trash&order=chrt_id'),
     getAll('ip','purchase_weeks?select=*&order=week'),getAll('ooo','purchase_weeks?select=*&order=week'),getAll('ip','wb_purchase_weeks?select=*&order=week')]);
   PROD={ip:pi,ooo:po,wb:pw};
@@ -287,8 +289,9 @@ async function loadBase(){
   // ключ товара Ozon (артикул) и поиск по штрихкоду и артикулу для WB — только действующие товары Ozon
   OZ={};const byBc={};
   ['ip','ooo'].forEach(k=>PROD[k].forEach(p=>{if(p.archived)return;const key='o:'+norm(p.offer_id);
-    const o=OZ[key]=OZ[key]||{key,art:p.offer_id,name:p.name,sup:p.supplier,box:Number(p.box_qty)||0};
+    const o=OZ[key]=OZ[key]||{key,art:p.offer_id,name:p.name,mname:p.short_name||'',sup:p.supplier,box:Number(p.box_qty)||0};
     if(!o.box&&Number(p.box_qty)>0)o.box=Number(p.box_qty);if(!o.sup&&p.supplier)o.sup=p.supplier;
+    if(!o.mname&&p.short_name)o.mname=p.short_name;   // 24.12.2026: ручное «короткое имя» берём из базы там, где заполнено (ИП или ООО)
     bcs(p.barcode).forEach(b=>{if(!byBc[b])byBc[b]=key;});}));
   PROD.wb.forEach(p=>{const a=norm(p.vendor_code+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:''));
     p._art=String(p.vendor_code||p.chrt_id)+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:'');
@@ -336,7 +339,7 @@ async function loadWeek(){
   const add=(k,p,id,key,art,name,box,supplier)=>{
     const r=req[k][id]||0,s=sup[k][id],d=debt[k][id]||0;
     if(!r&&!s&&!d)return;
-    const it=items[key]=items[key]||(()=>{const o=OZ[key];return {key,art:o?o.art:art,name:o?o.name:name,sup:(o&&o.sup)||supplier||'—',unit:o&&o.box>0?o.box:(k!=='wb'&&Number(box)>0?Number(box):0),onlyWb:key.startsWith('w:'),parts:{}};})();
+    const it=items[key]=items[key]||(()=>{const o=OZ[key];return {key,art:o?o.art:art,name:o?o.name:name,mname:o?(o.mname||''):'',sup:(o&&o.sup)||supplier||'—',unit:o&&o.box>0?o.box:(k!=='wb'&&Number(box)>0?Number(box):0),onlyWb:key.startsWith('w:'),parts:{}};})();
     it.parts[k]={k,id,art,box:Number(box)||0,req:r,ff:s?.ff_boxes||0,ag:s?.agreed_boxes??null,fact:s?.fact_boxes??null,debt:d,comment:s?.comment||''};};
   ['ip','ooo'].forEach(k=>PROD[k].forEach(p=>add(k,p,p.product_id,'o:'+norm(p.offer_id),p.offer_id,p.name,p.box_qty,p.supplier)));
   PROD.wb.forEach(p=>add('wb',p,p.chrt_id,p._key,p._art,p.title,p.box_qty,p.supplier));
@@ -397,7 +400,7 @@ const splitAg=(it,tot)=>S(parts(it),buyW)?splitAmong(parts(it),it,tot,buyW):spli
 
 // ===== отрисовка =====
 const shown=()=>{const q=document.getElementById('q').value.trim().toLowerCase();
-  return ITEMS.filter(it=>!q||[it.art,it.name,it.sup,...parts(it).map(x=>x.art)].some(s=>String(s||'').toLowerCase().includes(q)));};
+  return ITEMS.filter(it=>!q||[it.art,it.name,it.mname,it.sup,...parts(it).map(x=>x.art)].some(s=>String(s||'').toLowerCase().includes(q)));};
 function render(){
   document.getElementById('wlbl').textContent=`Неделя ${ddmm(WEEK)}–${ddmm(addD(WEEK,6))}`;
   const ed=EDIT(),fe=FACT_ED();
@@ -429,10 +432,10 @@ function render(){
   SUP_LIST=groups.map(g=>g[0]);
   document.getElementById('sup').innerHTML=groups.map(([s,g],i)=>`<div class="card dl" title="Скачать Excel поставщику" onclick="exportSup(${i})"><div class="l">${esc(s)} · ⬇ Excel</div>
     <div class="v">${nf.format(S(g,shipOf))} кор.</div><div class="l">привезти · к закупке ${nf.format(S(g,buyOf))}${g.some(it=>agOf(it)!=null)?` · согл. ${nf.format(S(g,it=>agOf(it)||0))}`:''}${S(g,debtOf)?` · долг ${sgn(r1(S(g,debtOf)))}`:''}</div></div>`).join('')||'<div class="mute">Заявок на эту неделю нет</div>';
-  const NC=15;
-  let h=`<colgroup><col style="width:17%"><col span="4"><col><col><col><col><col><col><col><col><col><col style="width:12%"></colgroup>
-   <thead><tr><th rowspan="2" class="s">Товар</th><th colspan="4" class="h sep">Заявлено, кор.</th><th colspan="5" class="h sep">Закупщик</th><th colspan="3" class="h sep">Поставка</th><th rowspan="2" class="s sep">В коробе, шт</th><th rowspan="2" class="s sep">Комментарий</th></tr>
-   <tr><th class="s sep">Ozon ИП</th><th class="s">Ozon ООО</th><th class="s">WB</th><th class="s">Всего</th>
+  const NC=16;
+  let h=`<colgroup><col style="width:14%"><col style="width:12%"><col span="4"><col><col><col><col><col><col><col><col><col><col style="width:12%"></colgroup>
+   <thead><tr><th colspan="2" class="h">Товар</th><th colspan="4" class="h sep">Заявлено, кор.</th><th colspan="5" class="h sep">Закупщик</th><th colspan="3" class="h sep">Поставка</th><th rowspan="2" class="s sep">В коробе, шт</th><th rowspan="2" class="s sep">Комментарий</th></tr>
+   <tr><th class="s">Наименование</th><th class="s">Короткое имя</th><th class="s sep">Ozon ИП</th><th class="s">Ozon ООО</th><th class="s">WB</th><th class="s">Всего</th>
    <th class="s sep">На ФФ</th><th class="s">К закупке</th><th class="s">К закупке, шт</th><th class="s">Согласовано</th><th class="s">%</th>
    <th class="s sep" title="Накопительно по прошлым неделям всех площадок: согласовано − факт. «+» — поставщик должен довезти, «−» — мы должны">Долг поставщика</th>
    <th class="s" title="Согласовано (пока нет — к закупке) + долг">Привезти</th><th class="s" title="По умолчанию = согласовано; правится, когда все три недели закрыты">Факт</th></tr></thead><tbody>`;
@@ -445,6 +448,7 @@ function render(){
       const b=buyOf(it),ag=agOf(it),f=factOf(it),d=debtOf(it),pc=k=>{const x=it.parts[k];return x&&x.req?`<span title="${x.req} кор. площадки × ${x.box||'?'} шт">${nf.format(r1(U(it,x,x.req)))}</span>`:'<span class="mute">—</span>';};
       const id=esc(it.key),cm=parts(it).map(x=>x.comment).filter(Boolean)[0]||'';
       h+=`<tr class="prow" onclick="toggle('${id}')"><td><b>${esc(it.art)}</b>${it.onlyWb?'<span class="tag">только WB</span>':''}<div class="pname">${esc(it.name)}</div>${it.noBox.length?`<div class="bad" style="font-size:.8em">нет «в коробе»: ${it.noBox.join(', ')}</div>`:''}</td>
+        <td>${it.mname?esc(it.mname):'<span class="mute">—</span>'}</td>
         <td class="n sep">${pc('ip')}</td><td class="n">${pc('ooo')}</td><td class="n">${pc('wb')}</td><td class="n"><b>${nf.format(r1(reqOf(it)))}</b></td>
         <td class="n sep" title="ФФ вводится в раскрытии товара — отдельно на ИП и ООО">${nf.format(r1(ffOf(it)))}</td>
         <td class="n"><b>${nf.format(r1(b))}</b></td><td class="n mute">${nf.format(Math.round(pcs(it,b)))}</td>
@@ -457,7 +461,7 @@ function render(){
       if(OPEN.has(it.key))FACES.forEach(f=>{const ps=faceParts(it,f),sid=`'${id}','${f.k}'`;
         const rq=faceReq(it,f),ffv=faceFf(it,f),fag=faceAg(it,f),fb=faceBuy(it,f),fsh=faceShip(it,f),fd=faceDebt(it,f),ffct=faceFact(it,f);
         const lbl=f.name+(ps.length?' · '+ps.map(x=>PL.find(z=>z.k===x.k).name+' '+esc(x.art)).join(' + '):' · —');
-        h+=`<tr class="sub"><td style="padding-left:18px">${lbl}</td>
+        h+=`<tr class="sub"><td colspan="2" style="padding-left:18px">${lbl}</td>
           <td colspan="4" class="n sep">${ps.length?`${nf.format(r1(rq))} кор. = ${nf.format(Math.round(pcs(it,rq)))} шт`:'—'}</td>
           <td class="n sep">${!ps.length?'<span class="mute">—</span>':ed&&rq>0?`<input class="num" type="number" min="0" step="1" value="${r1(ffv)}" onchange="setFaceFF(${sid},this.value)">`:nf.format(r1(ffv))}</td>
           <td class="n">${ps.length?nf.format(r1(fb)):'<span class="mute">—</span>'}</td><td class="n mute">${ps.length?nf.format(Math.round(pcs(it,fb))):'—'}</td>
@@ -893,7 +897,7 @@ function exportSup(i){
   // 23.12.2026: лист на юрлицо — «Привезти» считается по своему юрлицу (сумма двух листов = прежнему общему итогу);
   // товар, который есть и на ИП, и на ООО (общий артикул), попадает в оба листа со своими числами
   const keep=(it,f)=>faceBuy(it,f)>0||faceAg(it,f)!=null||faceDebt(it,f);
-  const wsOf=f=>{const rows=base.filter(it=>keep(it,f)).map(it=>[it.art,it.name||'',r1(faceShip(it,f))]);
+  const wsOf=f=>{const rows=base.filter(it=>keep(it,f)).map(it=>[it.art,it.mname||it.name||'',r1(faceShip(it,f))]);
     const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Привезти, кор.'],...rows]);
     ws['!cols']=[{wch:26},{wch:48},{wch:14}];return ws;};
   const wb=XLSX.utils.book_new();
