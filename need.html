@@ -280,7 +280,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="need_calc.js?v=20261224c"></script>
+<script src="need_calc.js?v=20261224d"></script>
 <script src="auth.js?v=20261021"></script>
 <script>
 // Потребность месяца — единая для всех лиц (Ozon ИП + Ozon ООО + WB). Вёрстка: 17.12.2026.
@@ -666,11 +666,24 @@ function exportSup(i){
   const [sup]=SUP_LIST[i]||[]; if(!sup)return;
   if(!window.XLSX){ document.getElementById('err').textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
   const rp=reqParts();
-  const listOf=src=>MODEL[src].filter(p=>(p.supplier||'—')===sup&&(F==='all'||keyOf(p)===F)&&(!rp||rp.has(keyOf(p)))&&(p.need||0)>0).sort((a,b)=>String(a.offer_id).localeCompare(String(b.offer_id)));
-  const wsOf=list=>{ const rows=list.map(p=>[p.offer_id,p.short_name||p.name||'',(p.need||0)*(p.box_qty||0),p.need]); const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]); ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}]; return ws; };
+  // 24.12.2026: без фильтра менеджера — файл делится только по юрлицу (лист ИП / лист ООО); учитываем созданные части (rp)
+  const listOf=src=>MODEL[src].filter(p=>(p.supplier||'—')===sup&&(!rp||rp.has(keyOf(p)))&&(p.need||0)>0);
+  const wsOfRows=rows=>{ const ws=XLSX.utils.aoa_to_sheet([['Артикул','Наименование','Штуки','Короба'],...rows]); ws['!cols']=[{wch:28},{wch:60},{wch:10},{wch:10}]; return ws; };
+  // лист «ИП» = Ozon ИП + WB: один товар — одна строка, количества складываем (сопоставление по ШК, иначе по артикулу)
+  const artOf=p=>norm(String(p.offer_id||'').replace(/ · /g,'-'));
+  const bcsOf=p=>[p.barcode,...(p.barcodes||[])].filter(Boolean).map(String);
+  const rows=[], byArt=new Map(), byBc=new Map();
+  const acc=(r,p)=>{ r.qty+=(p.need||0)*(p.box_qty||0); r.boxes+=(p.need||0); };
+  listOf('ip').forEach(p=>{ const r={art:p.offer_id,name:p.short_name||p.name||'',qty:0,boxes:0}; rows.push(r); acc(r,p);
+    const a=artOf(p); if(a&&!byArt.has(a))byArt.set(a,r); bcsOf(p).forEach(b=>{ if(!byBc.has(b))byBc.set(b,r); }); });
+  listOf('wb').forEach(p=>{ let r=null; for(const b of bcsOf(p)){ if(byBc.has(b)){ r=byBc.get(b); break; } }
+    if(!r){ const a=artOf(p); if(a&&byArt.has(a)) r=byArt.get(a); }
+    if(!r){ r={art:p.offer_id,name:p.short_name||p.name||'',qty:0,boxes:0}; rows.push(r); }
+    acc(r,p); });
+  rows.sort((a,b)=>String(a.art).localeCompare(String(b.art)));
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, wsOf(listOf('ip').concat(listOf('wb'))), 'ИП');
-  XLSX.utils.book_append_sheet(wb, wsOf(listOf('ooo')), 'ООО');
+  XLSX.utils.book_append_sheet(wb, wsOfRows(rows.map(r=>[r.art,r.name,r.qty,r.boxes])), 'ИП');
+  XLSX.utils.book_append_sheet(wb, wsOfRows(listOf('ooo').sort((a,b)=>String(a.offer_id).localeCompare(String(b.offer_id))).map(p=>[p.offer_id,p.short_name||p.name||'',(p.need||0)*(p.box_qty||0),p.need])), 'ООО');
   XLSX.writeFile(wb,`Потребность_${MONTH}_${String(sup).trim().replace(/[\\/:*?"<>|]+/g,'_')}.xlsx`);
 }
 

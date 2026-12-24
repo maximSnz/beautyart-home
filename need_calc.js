@@ -124,7 +124,7 @@ async function needLoad(url,hd,month){
   const get=async path=>{ let out=[],off=0; for(;;){ const r=await fetch(url+path+(path.includes('?')?'&':'?')+`limit=1000&offset=${off}`,{headers:hd}); if(!r.ok) throw new Error(path.split('?')[0].replace('/rest/v1/','')+' HTTP '+r.status); const j=await r.json(); out=out.concat(j); if(j.length<1000) break; off+=1000; } return out; };
   const pm=[...new Set([needIso(month).from.slice(0,7),month,nAddM(month,1),nAddM(month,2),nAddM(month,3)])];
   const [pr,dm,ms,wk,lt,pl,nd]=await Promise.all([
-    get('/rest/v1/products?select=product_id,offer_id,name,short_name,supplier,box_qty,archived,type_id:raw->>type_id,sku:raw->>sku&order=product_id'),
+    get('/rest/v1/products?select=product_id,offer_id,name,short_name,barcode,supplier,box_qty,archived,type_id:raw->>type_id,sku:raw->>sku&order=product_id'),
     get('/rest/v1/cluster_demand?select=product_id,cluster,ads_cluster,available,transit,updated_at&order=product_id,cluster'),
     get('/rest/v1/purchase_need_months?select=*&order=month'),
     get('/rest/v1/purchase_weeks?select=week,status&order=week.desc'),
@@ -187,7 +187,7 @@ async function needLoadWB(url,hd,month){
   const ozBc={},ozArt={};
   oz.filter(p=>!p.archived).forEach(p=>{ const sh=p.short_name||''; bcOf(p.barcode).forEach(b=>{ if(!(b in ozBc)) ozBc[b]=sh; }); const a=nz(p.offer_id); if(a&&!(a in ozArt)) ozArt[a]=sh; });
   const shortOf=p=>{ const sz=String(p.tech_size||'').trim(), a=nz(String(p.vendor_code||'')+(sz&&sz!=='0'?'-'+sz:'')); return p.short_name||[...bcOf(p.barcode),...bcOf(p.barcodes)].map(b=>ozBc[b]).find(x=>x)||ozArt[a]||''; };
-  const prod=pr.filter(p=>!p.archived&&!p.wb_archived&&!p.wb_trash).map(p=>({product_id:p.chrt_id,offer_id:offerOf(p),name:p.title||'',short_name:shortOf(p),supplier:p.supplier,box_qty:p.box_qty,grp:grp(p),m:'m1'}));
+  const prod=pr.filter(p=>!p.archived&&!p.wb_archived&&!p.wb_trash).map(p=>({product_id:p.chrt_id,offer_id:offerOf(p),name:p.title||'',short_name:shortOf(p),barcode:p.barcode,barcodes:p.barcodes,supplier:p.supplier,box_qty:p.box_qty,grp:grp(p),m:'m1'}));
   const dem={}, D=id=>(dem[id]=dem[id]||{[NEED_WB]:{ads:0,av:0,tr:0}})[NEED_WB];
   st.forEach(x=>{ if(x.chrt_id==null||PSEUDO.test(x.warehouse_name)) return; D(x.chrt_id).av+=x.qty; });
   od.forEach(x=>{ if(x.chrt_id!=null) D(x.chrt_id).ads+=1/DD; });
