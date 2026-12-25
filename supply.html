@@ -319,18 +319,22 @@ const FINAL_DONE=()=>PL.every(p=>finalOf(p.k));
 async function loadWeek(){
   document.getElementById('err').textContent='';
   const q=(b,t,sel,extra='')=>getAll(b,`${t}?select=${sel}&week=eq.${WEEK}${extra}`);
-  const [li,lo,lw,si,so,sw,fi,fo,fw]=await Promise.all([
-    q('ip','purchase_lines','product_id,cluster,requested_boxes','&order=product_id,cluster'),
-    q('ooo','purchase_lines','product_id,cluster,requested_boxes','&order=product_id,cluster'),
+  const [li,lo,lw,dw,si,so,sw,fi,fo,fw]=await Promise.all([
+    q('ip','purchase_lines','product_id,cluster,requested_boxes,distributed_boxes','&order=product_id,cluster'),
+    q('ooo','purchase_lines','product_id,cluster,requested_boxes,distributed_boxes','&order=product_id,cluster'),
     q('ip','wb_purchase_lines','chrt_id,requested_boxes','&order=chrt_id'),
+    getAll('ip',`wb_purchase_dist?select=chrt_id,boxes&week=eq.${WEEK}&order=chrt_id`).catch(()=>[]),   // 25.12.2026: «Распределено» WB (по СЦ), для столбца и файла отгрузки
     q('ip','purchase_supply','*','&order=product_id'),q('ooo','purchase_supply','*','&order=product_id'),q('ip','wb_purchase_supply','*','&order=chrt_id'),
     getAll('ip',`purchase_supply?select=product_id,agreed_boxes,fact_boxes&week=lt.${WEEK}&fact_boxes=not.is.null&order=week,product_id`).catch(()=>[]),
     getAll('ooo',`purchase_supply?select=product_id,agreed_boxes,fact_boxes&week=lt.${WEEK}&fact_boxes=not.is.null&order=week,product_id`).catch(()=>[]),
     getAll('ip',`wb_purchase_supply?select=chrt_id,agreed_boxes,fact_boxes&week=lt.${WEEK}&fact_boxes=not.is.null&order=week,chrt_id`).catch(()=>[])]);
-  const req={ip:{},ooo:{},wb:{}},sup={ip:{},ooo:{},wb:{}},debt={ip:{},ooo:{},wb:{}};
+  const req={ip:{},ooo:{},wb:{}},sup={ip:{},ooo:{},wb:{}},debt={ip:{},ooo:{},wb:{}},dist={ip:{},ooo:{},wb:{}};
   li.forEach(l=>req.ip[l.product_id]=(req.ip[l.product_id]||0)+(l.requested_boxes||0));
   lo.forEach(l=>req.ooo[l.product_id]=(req.ooo[l.product_id]||0)+(l.requested_boxes||0));
   lw.forEach(l=>req.wb[l.chrt_id]=(req.wb[l.chrt_id]||0)+(l.requested_boxes||0));
+  li.forEach(l=>dist.ip[l.product_id]=(dist.ip[l.product_id]||0)+(l.distributed_boxes||0));
+  lo.forEach(l=>dist.ooo[l.product_id]=(dist.ooo[l.product_id]||0)+(l.distributed_boxes||0));
+  dw.forEach(l=>dist.wb[l.chrt_id]=(dist.wb[l.chrt_id]||0)+(l.boxes||0));
   si.forEach(s=>sup.ip[s.product_id]=s);so.forEach(s=>sup.ooo[s.product_id]=s);sw.forEach(s=>sup.wb[s.chrt_id]=s);
   fi.forEach(s=>debt.ip[s.product_id]=(debt.ip[s.product_id]||0)+(s.agreed_boxes||0)-s.fact_boxes);
   fo.forEach(s=>debt.ooo[s.product_id]=(debt.ooo[s.product_id]||0)+(s.agreed_boxes||0)-s.fact_boxes);
@@ -340,7 +344,7 @@ async function loadWeek(){
     const r=req[k][id]||0,s=sup[k][id],d=debt[k][id]||0;
     if(!r&&!s&&!d)return;
     const it=items[key]=items[key]||(()=>{const o=OZ[key];return {key,art:o?o.art:art,name:o?o.name:name,mname:o?(o.mname||''):'',sup:(o&&o.sup)||supplier||'—',unit:o&&o.box>0?o.box:(k!=='wb'&&Number(box)>0?Number(box):0),onlyWb:key.startsWith('w:'),parts:{}};})();
-    it.parts[k]={k,id,art,box:Number(box)||0,req:r,ff:s?.ff_boxes||0,ag:s?.agreed_boxes??null,fact:s?.fact_boxes??null,debt:d,comment:s?.comment||''};};
+    it.parts[k]={k,id,art,box:Number(box)||0,req:r,dist:dist[k][id]||0,ff:s?.ff_boxes||0,ag:s?.agreed_boxes??null,fact:s?.fact_boxes??null,debt:d,comment:s?.comment||''};};
   ['ip','ooo'].forEach(k=>PROD[k].forEach(p=>add(k,p,p.product_id,'o:'+norm(p.offer_id),p.offer_id,p.name,p.box_qty,p.supplier)));
   PROD.wb.forEach(p=>add('wb',p,p.chrt_id,p._key,p._art,p.title,p.box_qty,p.supplier));
   ITEMS=Object.values(items);
@@ -358,8 +362,10 @@ const faceOf=k=>FACES.find(f=>f.k===k);
 const faceParts=(it,f)=>f.ks.map(k=>it.parts[k]).filter(Boolean);
 const reqOf=it=>S(parts(it),x=>U(it,x,x.req));
 const ffOf=it=>S(parts(it),x=>U(it,x,x.ff));
+const distOf=it=>S(parts(it),x=>U(it,x,x.dist||0));
 const agOf=it=>parts(it).some(x=>x.ag!=null)?S(parts(it),x=>U(it,x,x.ag||0)):null;
-const buyOf=it=>Math.max(reqOf(it)-ffOf(it),0);
+// «К закупке» — по юрлицам и суммой (25.12.2026): излишек ФФ на одном юрлице не «съедает» потребность другого
+const buyOf=it=>FACES.reduce((s,f)=>s+Math.max(S(faceParts(it,f),x=>U(it,x,x.req))-S(faceParts(it,f),x=>U(it,x,x.ff)),0),0);
 const debtOf=it=>S(parts(it),x=>U(it,x,x.debt));
 const shipOf=it=>(agOf(it)??buyOf(it))+debtOf(it);
 const factPart=x=>x.fact??x.ag;
@@ -369,6 +375,7 @@ const faceReq=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.req));
 const faceFf=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.ff));
 const faceAg=(it,f)=>{const ps=faceParts(it,f);return ps.some(x=>x.ag!=null)?S(ps,x=>U(it,x,x.ag||0)):null;};
 const faceBuy=(it,f)=>Math.max(faceReq(it,f)-faceFf(it,f),0);
+const faceDist=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.dist||0));
 const faceDebt=(it,f)=>S(faceParts(it,f),x=>U(it,x,x.debt));
 const faceShip=(it,f)=>(faceAg(it,f)??faceBuy(it,f))+faceDebt(it,f);
 const faceFact=(it,f)=>{const ps=faceParts(it,f);return ps.some(x=>x.ag!=null)?S(ps,x=>U(it,x,factPart(x)||0)):null;};
@@ -432,13 +439,13 @@ function render(){
   SUP_LIST=groups.map(g=>g[0]);
   document.getElementById('sup').innerHTML=groups.map(([s,g],i)=>`<div class="card dl" title="Скачать Excel поставщику" onclick="exportSup(${i})"><div class="l">${esc(s)} · ⬇ Excel</div>
     <div class="v">${nf.format(S(g,shipOf))} кор.</div><div class="l">привезти · к закупке ${nf.format(S(g,buyOf))}${g.some(it=>agOf(it)!=null)?` · согл. ${nf.format(S(g,it=>agOf(it)||0))}`:''}${S(g,debtOf)?` · долг ${sgn(r1(S(g,debtOf)))}`:''}</div></div>`).join('')||'<div class="mute">Заявок на эту неделю нет</div>';
-  const NC=16;
-  let h=`<colgroup><col style="width:14%"><col style="width:12%"><col span="4"><col><col><col><col><col><col><col><col><col><col style="width:12%"></colgroup>
-   <thead><tr><th colspan="2" class="h">Товар</th><th colspan="4" class="h sep">Заявлено, кор.</th><th colspan="5" class="h sep">Закупщик</th><th colspan="3" class="h sep">Поставка</th><th rowspan="2" class="s sep">В коробе, шт</th><th rowspan="2" class="s sep">Комментарий</th></tr>
-   <tr><th class="s">Наименование</th><th class="s">Короткое имя</th><th class="s sep">Ozon ИП</th><th class="s">Ozon ООО</th><th class="s">WB</th><th class="s">Всего</th>
-   <th class="s sep">На ФФ</th><th class="s">К закупке</th><th class="s">К закупке, шт</th><th class="s">Согласовано</th><th class="s">%</th>
-   <th class="s sep" title="Накопительно по прошлым неделям всех площадок: согласовано − факт. «+» — поставщик должен довезти, «−» — мы должны">Долг поставщика</th>
-   <th class="s" title="Согласовано (пока нет — к закупке) + долг">Привезти</th><th class="s" title="По умолчанию = согласовано; правится, когда все три недели закрыты">Факт</th></tr></thead><tbody>`;
+  const NC=17;
+  let h=`<colgroup><col style="width:13%"><col style="width:11%"><col span="4"><col span="6"><col span="3"><col><col style="width:11%"></colgroup>
+   <thead><tr><th colspan="2" class="h">Товар</th><th colspan="4" class="h sep">Заявлено, кор.</th><th colspan="6" class="h sep">Закупщик</th><th colspan="3" class="h sep">Поставка</th><th rowspan="2" class="s sep">В коробе, шт</th><th rowspan="2" class="s sep">Комментарий</th></tr>
+   <tr><th class="s">Наименование</th><th class="s">Короткое имя</th><th class="s sep">Ozon ИП</th><th class="s">Ozon ООО</th><th class="s">WB</th><th class="s">Всего, кор.</th>
+   <th class="s sep">На ФФ, кор.</th><th class="s">К закупке, кор.</th><th class="s">К закупке, шт</th><th class="s">Согласовано к закупке, кор.</th><th class="s" title="Раскладка ФФ + Согласовано по кластерам Ozon / СЦ WB — идёт в файл отгрузки (📥)">Распределено, кор.</th><th class="s">%</th>
+   <th class="s sep" title="Накопительно по прошлым неделям всех площадок: согласовано − факт. «+» — поставщик должен довезти, «−» — мы должны">Долг поставщика, кор.</th>
+   <th class="s" title="Согласовано (пока нет — к закупке) + долг — идёт в файл приёмки (📦)">Привезти, кор.</th><th class="s" title="По умолчанию = согласовано; правится, когда все три недели закрыты">Факт, кор.</th></tr></thead><tbody>`;
   if(!groups.length)h+=`<tr><td colspan="${NC}" class="mute">Нет заявленных товаров</td></tr>`;
   const q=!!document.getElementById('q').value.trim();
   groups.forEach(([s,g],gi)=>{const open=OPENG.has(s)||q;   // по умолчанию поставщики свёрнуты (16.11.2026, решение владельца)
@@ -453,6 +460,7 @@ function render(){
         <td class="n sep" title="ФФ вводится в раскрытии товара — отдельно на ИП и ООО">${nf.format(r1(ffOf(it)))}</td>
         <td class="n"><b>${nf.format(r1(b))}</b></td><td class="n mute">${nf.format(Math.round(pcs(it,b)))}</td>
         <td class="n" onclick="event.stopPropagation()">${ed&&reqOf(it)>0?`<input class="num" type="number" min="0" step="1" value="${ag==null?'':r1(ag)}" placeholder="—" onchange="setTotal('${id}',this.value)">`:(ag==null?'—':nf.format(r1(ag)))}</td>
+        <td class="n">${nf.format(r1(distOf(it)))}</td>
         <td class="n">${ag!=null&&b?Math.round(ag/b*100)+'%':'—'}</td>
         <td class="n sep ${d>0?'warn':d<0?'bad':'mute'}">${d?sgn(r1(d)):'—'}</td><td class="n"><b>${nf.format(r1(shipOf(it)))}</b></td>
         <td class="n" title="Факт вводится в раскрытии товара — отдельно на ИП и ООО">${f==null?'<span class="mute">—</span>':nf.format(r1(f))}</td>
@@ -465,7 +473,9 @@ function render(){
           <td colspan="4" class="n sep">${ps.length?`${nf.format(r1(rq))} кор. = ${nf.format(Math.round(pcs(it,rq)))} шт`:'—'}</td>
           <td class="n sep">${!ps.length?'<span class="mute">—</span>':ed&&rq>0?`<input class="num" type="number" min="0" step="1" value="${r1(ffv)}" onchange="setFaceFF(${sid},this.value)">`:nf.format(r1(ffv))}</td>
           <td class="n">${ps.length?nf.format(r1(fb)):'<span class="mute">—</span>'}</td><td class="n mute">${ps.length?nf.format(Math.round(pcs(it,fb))):'—'}</td>
-          <td class="n">${fag==null?'—':nf.format(r1(fag))}</td><td class="n">${fag!=null&&fb?Math.round(fag/fb*100)+'%':'—'}</td>
+          <td class="n">${fag==null?'—':nf.format(r1(fag))}</td>
+          <td class="n">${ps.length?nf.format(r1(faceDist(it,f))):'<span class="mute">—</span>'}</td>
+          <td class="n">${fag!=null&&fb?Math.round(fag/fb*100)+'%':'—'}</td>
           <td class="n sep ${fd>0?'warn':fd<0?'bad':'mute'}">${fd?sgn(r1(fd)):'—'}</td><td class="n"><b>${ps.length?nf.format(r1(fsh)):'—'}</b></td>
           <td class="n">${!ps.length?'<span class="mute">—</span>':fe&&!FINAL_DONE()&&fag!=null?`<input class="num" type="number" min="0" step="1" value="${r1(ffct)}" onchange="setFaceFact(${sid},this.value)">`:ffct==null?'<span class="mute">—</span>':nf.format(r1(ffct))}</td>
           <td class="n sep">${ps.length?ps.map(x=>x.box>0?x.box:'—').join(' / '):'—'}</td><td class="sep mute">в коробах площадки</td></tr>`;});
@@ -718,46 +728,29 @@ function rcptSheet(wb,sup,rows){
   ws.views=[{state:'frozen',ySplit:2}];
   return ws;
 }
+// 25.12.2026: «Количество коробов» = «Привезти» по юрлицу (согласовано/к закупке + долг) — это приход товара от поставщика на ФФ;
+// прежде бралось «Распределено» (= ФФ + согласовано), из-за чего сумма упиралась в «заявлено». Строки — из ITEMS (то же, что в таблице)
 async function exportReceipt(kind){
   closeRcpt();
   const err=document.getElementById('err'); err.textContent='';
   if(!window.ExcelJS){ err.textContent='Не загрузилась библиотека Excel — обновите страницу'; return; }
+  if(!ITEMS.length){ err.textContent='Приёмка: нечего выгружать (нет товаров за неделю).'; return; }
   const wb=new ExcelJS.Workbook();
+  const f=faceOf(kind);   // 'ip' → ИП (Ozon ИП + WB вместе), 'ooo' → ООО (Ozon ООО)
   try{
-    const agg={};   // ключ — ШК упаковки (товар на ФФ один): строки Ozon и WB складываются
-    const add=(key,bc,name,sup,box,n)=>{ if(!(n>0))return; const a=agg[key]=agg[key]||{bc:bc||'',name:name||'',sup:sup||'—',box:box||'',n:0}; a.n+=n; if(!a.box&&box)a.box=box; };
-    if(kind==='ip'||kind==='ooo'){
-      const [lines,prod]=await Promise.all([
-        getAll(kind,`purchase_lines?select=product_id,distributed_boxes&week=eq.${WEEK}&order=product_id`),
-        getAll(kind,`products?select=product_id,offer_id,name,short_name,supplier,barcode,box_barcode&order=product_id`)]);
-      const P={};prod.forEach(p=>P[p.product_id]=p);
-      lines.forEach(l=>{ const p=P[l.product_id]||{}, bc=String(p.barcode||'').trim();
-        add(bc||('o:'+l.product_id),bc,p.short_name||p.name||p.offer_id||'',p.supplier||'—',String(p.box_barcode||''),Number(l.distributed_boxes)||0); });
-    }
-    if(kind==='ip'){
-      const [dist,wp,ozI,ozO]=await Promise.all([
-        getAll('ip',`wb_purchase_dist?select=chrt_id,boxes&week=eq.${WEEK}&order=chrt_id`),
-        getAll('ip','wb_products?select=chrt_id,vendor_code,tech_size,title,short_name,supplier,barcode,barcodes&order=chrt_id'),
-        getAll('ip','products?select=offer_id,name,short_name,barcode,box_barcode&order=product_id').catch(()=>[]),
-        getAll('ooo','products?select=offer_id,name,short_name,barcode,box_barcode&order=product_id').catch(()=>[])]);
-      const P={};wp.forEach(p=>P[p.chrt_id]=p);
-      // 23.12.2026: ШК упаковки для WB — только из базы Ozon (по артикулу, иначе по совпадению ШК), иначе пусто; ШК WB не подставляем
-      // 24.12.2026: «Наименование из счета поступления» для WB — как у Ozon/в потребности: сперва своё wb_products.short_name, иначе короткое имя Ozon (пусто — полное name) по артикулу/ШК; нет пары — заголовок WB
-      const AR={},BX={},BR={},AN={},BN={},BBS=new Set();
-      [...ozI,...ozO].forEach(p=>{ const k=norm(p.offer_id), b=p.barcode?String(p.barcode).trim():'', nm=p.short_name||p.name||'';
-        if(b){ BBS.add(b); if(k&&!BR[k])BR[k]=b; if(nm&&!BN[b])BN[b]=nm; }
-        if(nm&&k&&!AN[k])AN[k]=nm;
-        if(p.box_barcode){ if(k&&!AR[k])AR[k]=p.box_barcode; if(b&&!BX[b])BX[b]=p.box_barcode; } });
-      const artOf=p=>norm(String(p.vendor_code||'')+(p.tech_size&&p.tech_size!=='0'?'-'+p.tech_size:''));
-      const nmOf=p=>{ const a=artOf(p); return p.short_name||AN[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BN[b]).find(Boolean)||''; };
-      const boxOf=p=>{ const a=artOf(p); return AR[a]||bcs([p.barcode,...(p.barcodes||[])]).map(b=>BX[b]).find(Boolean)||''; };
-      const bcOf=p=>{ const a=artOf(p); return BR[a]||bcs([p.barcode,...(p.barcodes||[])]).find(b=>BBS.has(b))||''; };
-      dist.forEach(d=>{ const p=P[d.chrt_id]||{}, bc=bcOf(p);
-        add(bc||('w:'+d.chrt_id),bc,nmOf(p)||p.title||'',p.supplier||'—',boxOf(p),Number(d.boxes)||0); });
-    }
+    const [pi,po]=await Promise.all([
+      getAll(kind,'products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[]),
+      kind==='ip'?getAll('ooo','products?select=offer_id,barcode,box_barcode&order=product_id').catch(()=>[]):[]]);
+    const M={};   // ШК упаковки/короба по артикулу: сперва база файла, запасной путь — вторая база Ozon (товар один)
+    [...pi,...po].forEach(p=>{ const k=norm(p.offer_id); if(k&&!(k in M))M[k]={bc:String(p.barcode||'').trim(),box:String(p.box_barcode||'')}; });
+    const agg={};   // ключ — ШК упаковки (товар на ФФ один): строки складываются
+    ITEMS.forEach(it=>{ const n=faceShip(it,f); if(!(n>0))return;
+      const m=M[norm(it.art)]||{}, bc=m.bc||'', key=bc||('a:'+it.art);
+      const a=agg[key]=agg[key]||{bc,box:m.box||'',name:it.mname||it.name||it.art||'',sup:it.sup||'—',n:0};
+      a.n+=n; if(!a.box&&m.box)a.box=m.box; });
     const rows=Object.values(agg);
-    if(!rows.length){ err.textContent='Приёмка: нечего выгружать (нет распределённых коробов).'; return; }
-    const bySup=new Map(); rows.forEach(r=>{ if(!bySup.has(r.sup))bySup.set(r.sup,[]); bySup.get(r.sup).push([r.box,r.bc,r.name,r.n,'','']); });
+    if(!rows.length){ err.textContent='Приёмка: нечего выгружать (нет «Привезти»).'; return; }
+    const bySup=new Map(); rows.forEach(r=>{ if(!bySup.has(r.sup))bySup.set(r.sup,[]); bySup.get(r.sup).push([r.box,r.bc,r.name,r1(r.n),'','']); });
     [...bySup.keys()].sort((a,b)=>a.localeCompare(b,'ru')).forEach(sup=>rcptSheet(wb,sup,bySup.get(sup)));
     await shipSave(wb,`Приёмка_${kind==='ooo'?'ООО':'ИП'}_${WEEK}.xlsx`,err);
   }catch(e){ fail(e); }
