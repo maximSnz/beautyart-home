@@ -533,6 +533,27 @@
  #dashCard .aw-img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 3px 7px rgba(28,13,46,.28))}
  #dashCard .aw-title{font-size:.95em;font-weight:bold;color:#1C0D2E}
  #dashCard .aw-sub{font-size:.76em;color:#544273}
+ /* упущенная маржа → премия */
+ #dashCard .dash-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ @media (max-width:760px){#dashCard .dash-split{grid-template-columns:1fr}}
+ #dashCard .d-loss{position:relative;overflow:hidden}
+ #dashCard .loss-flow{display:flex;align-items:center;gap:12px}
+ #dashCard .loss-col{flex:1;min-width:0}
+ #dashCard .loss-cap{font-size:.76em;color:#544273}
+ #dashCard .loss-val{font-size:1.5em;font-weight:bold;line-height:1.15;white-space:nowrap}
+ #dashCard .loss-val.hot{color:#E33D78;animation:hotPulse 1.9s ease-in-out infinite}
+ @keyframes hotPulse{0%,100%{text-shadow:0 0 0 rgba(227,61,120,0)}50%{text-shadow:0 0 14px rgba(227,61,120,.85)}}
+ #dashCard .loss-arrow{font-size:1.8em;color:#E33D78;animation:arrZap 1.3s ease-in-out infinite}
+ @keyframes arrZap{0%,100%{transform:translateX(0);opacity:.55}50%{transform:translateX(5px);opacity:1}}
+ #dashCard .loss-art{width:52px;height:64px;flex:0 0 auto}
+ #dashCard .loss-art .coin{transform-box:fill-box;transform-origin:center;animation:coinFall 2.2s ease-in infinite}
+ #dashCard .loss-art .co2{animation-delay:.55s}
+ #dashCard .loss-art .co3{animation-delay:1.1s}
+ @keyframes coinFall{0%{transform:translate(0,-8px);opacity:0}18%{opacity:1}75%{opacity:1}100%{transform:translate(0,30px);opacity:0}}
+ #dashCard .loss-meter{height:9px;border-radius:6px;background:rgba(28,13,46,.10);overflow:hidden}
+ #dashCard .loss-fill{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#E33D78,#f59e0b)}
+ #dashCard .loss-note{font-size:.74em;color:#544273}
+ #dashCard .d-soon{border:1px dashed rgba(84,66,115,.35);background:rgba(255,255,255,.5)}
  /* пароль-гейт дашборда */
  #dashGate{padding:30px 28px;max-width:460px;margin:40px auto;text-align:center}
  #dashGate .g-logo{width:64px;margin-bottom:10px}
@@ -2857,6 +2878,27 @@ function listPanel(title,rows,empty){if(!rows.length)return `<div class="d-panel
   return `<div class="d-panel"><div class="d-ptitle">${title}</div>
     <table class="d-list"><thead><tr><th>Артикул</th><th style="text-align:center">Юрл</th><th>План</th><th>Факт</th><th>Откл.</th></tr></thead><tbody>${body}</tbody></table></div>`;}
 
+function coinsArt(){return `<svg class="loss-art" viewBox="0 0 60 72" aria-hidden="true"><defs>
+   <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#d99a06"/></linearGradient></defs>
+   <ellipse cx="30" cy="62" rx="16" ry="6" fill="url(#cg)"/><ellipse cx="30" cy="55" rx="16" ry="6" fill="url(#cg)"/><ellipse cx="30" cy="48" rx="16" ry="6" fill="url(#cg)"/>
+   <circle class="coin co1" cx="17" cy="22" r="7" fill="url(#cg)"/><circle class="coin co2" cx="35" cy="16" r="6" fill="url(#cg)"/><circle class="coin co3" cx="27" cy="27" r="5" fill="url(#cg)"/></svg>`;}
+function lossPanel(m){let pm=0,fm=0,lostMar=0,lostPrem=0,rates=[];
+  ['ip','ooo'].forEach(b=>{const E=ENT[b];if(!E)return;const list=E.ROWS.filter(p=>(m==='m1')===E.m1.test(p.offer_id));
+    let epm=0,efm=0;list.forEach(p=>{const pl=E.PLAN[p.product_id];if(!pl||!(pl.plan_qty>0))return;epm+=pl.plan_qty*pl.price*pl.margin_pct/100*E.KAPPA.k;efm+=E.CF.get(p.product_id)||0;});
+    const mo=motivation(collect(E,list));const short=Math.max(0,epm-efm);
+    pm+=epm;fm+=efm;lostMar+=short;lostPrem+=short*(mo.rate||0);if(mo.rate)rates.push(mo.rate);});
+  const fill=pm>0?Math.max(0,Math.min(100,fm/pm*100)):0;
+  const rateTxt=rates.length?rates.map(r=>fP(r)).join(' / '):'—';
+  return `<div class="d-panel d-loss"><div class="d-ptitle">💸 Упущенная маржа → премия</div>
+    <div class="loss-flow">
+      <div class="loss-col"><div class="loss-cap">недобор маржи к плану</div><div class="loss-val" data-count="${Math.round(lostMar)}" data-suffix=" ₽">0 ₽</div></div>
+      <div class="loss-arrow">→</div>
+      <div class="loss-col"><div class="loss-cap">упущенная премия</div><div class="loss-val hot" data-count="${Math.round(lostPrem)}" data-suffix=" ₽">0 ₽</div></div>
+      ${coinsArt()}
+    </div>
+    <div class="loss-meter"><span class="loss-fill" data-w="${fill.toFixed(1)}"></span></div>
+    <div class="loss-note">выполнение плана маржи ${fill.toFixed(0)}% (план ${fN(pm)} ₽ / факт ${fN(fm)} ₽) · ставка ${rateTxt}</div></div>`;}
+
 function trophy(){return `<svg class="aw-img" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
     <linearGradient id="awg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".55" stop-color="#f2b705"/><stop offset="1" stop-color="#c8860a"/></linearGradient>
     <linearGradient id="awg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset="1" stop-color="#e8a600"/></linearGradient></defs>
@@ -2899,11 +2941,12 @@ function bodyFor(m){const mgrName=m==='m1'?'Илья':'Ольга';
     <details class="d-how"><summary>Как считается</summary>Оклад один. По каждому юрлицу: ставка = KPI 1 (от % выполнения плана по марже) + поправка KPI 2 (от доли зачтённых позиций, шаг ±0,2 п.п.); премия = факт маржи × ставка. ЗП = оклад ${fN(OKLAD)} ₽ + премия ИП + премия ООО.</details></div>`;
   const list1=listPanel('📉 Топ-5 · недобор к плану (маржа)',topShortfall(m),'Недобора нет — план выполняется');
   const list2=listPanel('🚀 Топ-5 · на раскачку',topRack(m),'Пока пусто — список «Раскачка» в «Плане продаж» пуст');
-  return `<div class="dash-main">${speed}${hypo}${motiv}</div><div class="dash-lists">${list1}${list2}</div>${awardsPanel(m)}`;}
+  return `<div class="dash-main">${speed}${hypo}${motiv}</div><div class="dash-lists">${list1}${list2}</div>${awardsPanel(m)}<div class="dash-split">${lossPanel(m)}<div class="d-panel d-soon"><div class="d-ptitle">🧩 Заготовка</div><div class="d-empty">Здесь появится следующий блок</div></div></div>`;}
 
 function fx(root){
   root.querySelectorAll('.d-needle').forEach(g=>{const a=parseFloat(g.dataset.ang)||0;g.animate([{transform:'rotate(-90deg)'},{transform:'rotate('+a+'deg)'}],{duration:950,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});});
   root.querySelectorAll('.d-ring-fg').forEach(c=>{const C=parseFloat(c.getAttribute('stroke-dasharray')),off=parseFloat(c.dataset.off);c.animate([{strokeDashoffset:C},{strokeDashoffset:off}],{duration:1050,easing:'ease-out',fill:'forwards'});});
+  root.querySelectorAll('.loss-fill').forEach(el=>{const w=parseFloat(el.dataset.w)||0;el.animate([{width:'0%'},{width:w+'%'}],{duration:1100,easing:'ease-out',fill:'forwards'});});
   root.querySelectorAll('[data-count]').forEach(el=>{const t=parseFloat(el.dataset.count)||0,suf=el.dataset.suffix||'',t0=performance.now(),dur=800;
     (function step(now){const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);el.textContent=Math.round(t*e).toLocaleString('ru-RU')+suf;if(p<1)requestAnimationFrame(step);})(t0);});
 }
