@@ -1137,18 +1137,11 @@ function renderProductsBody(ents,plans,k,ra,all){
       rows+=tr(it,'pr-group',`${open?'▾':'▸'} ${lnk(it)} <span class="muted">(${it.members.length} шт)</span>`);
       if(open)it.members.forEach(m=>{rows+=tr(m,'pr-member',lnk(m),true);});
     });
-    // итог: суммы по позициям части (не медиана итога — см. общий блок)
-    const tot=(src,key)=>list.reduce((s,it)=>s+((it[src]&&it[src][key])||0),0);
-    const tTRv=tot('r','revT'),tPR=tot('p','rev'),tTM=tot('r','marT'),tPM=tot('p','mar'),tTQ=tot('r','qtyT'),tPQ=tot('p','qty');
-    const tNorm=list.reduce((s,it)=>s+(normOf(it)||0),0);
-    // итоговая маржинальность — от GMV (Σ маржи ÷ Σ выручка × κ), как Σmar ÷ Σrevn; план — от плановой выручки (так задан план)
-    const gT=list.reduce((s,it)=>s+(it.r.marT!=null?it.r.gmvT||0:0),0);
+    // итог — только число позиций; пустые ячейки держат колонки и разделители
     const total=`<tr class="pr-total"><td>Итого ${list.length} поз.</td>${isAuto()?'<td></td>':''}`+
-      `<td class="num bs">${fR(tTRv)}</td><td>${fR(tPR)}</td>`+
-      `<td class="num bs">${fP(gT>0?tTM/gT*100:null)}</td><td>${fP(tPR>0?tot('p','marRaw')/tPR*100:null)}</td>`+
-      `<td class="num bs">${fR(tTM)}</td><td>${fR(tPM)}</td><td class="num">${tNorm?fR(tNorm):'<span class="muted">—</span>'}</td>`+
-      `<td class="num bs">${fQ(tTQ)}</td><td>${fQ(tPQ)}</td>`+
-      `<td class="num bs">${fC(tTQ>0?list.reduce((s,it)=>s+(it.r.qtyT?it.r.revT:0),0)/tTQ:null)}</td><td>${fC(tPQ>0?tPR/tPQ:null)}</td></tr>`;
+      `<td class="bs"></td><td></td><td class="bs"></td><td></td>`+
+      `<td class="bs"></td><td></td><td></td>`+
+      `<td class="bs"></td><td></td><td class="bs"></td><td></td></tr>`;
     return `<table class="plan-tbl pr-tbl"><tr><th rowspan="2" class="sub">Артикул</th>${isAuto()?'<th rowspan="2" class="sub" title="начало общей базы товара (* — мало данных)">База</th>':''}<th colspan="2" class="bs mhead">Выручка, тыс ₽</th><th colspan="2" class="bs mhead">Маржинальность</th><th colspan="3" class="bs mhead">Маржа, тыс ₽</th><th colspan="2" class="bs mhead">Заказы, шт</th><th colspan="2" class="bs mhead">Цена, ₽</th></tr>
       <tr><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="sub">норматив</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th></tr>${rows}${total}</table>`;
   };
