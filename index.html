@@ -2785,7 +2785,10 @@ async function loadEntity(base){const E=ENTITIES[base];const h=await ((window.BA
   const SMTD=new Map(),SYEST=new Map();
   (await pqH(U,h,`product_sales?sale_date=gte.${ctx.PS}&sale_date=lte.${ctx.YISO}&select=offer_id,sale_date,qty,revenue&order=id`)).forEach(x=>{const r=SMTD.get(x.offer_id)||{qty:0,rev:0};r.qty+=Number(x.qty||0);r.rev+=Number(x.revenue||0);SMTD.set(x.offer_id,r);if(x.sale_date===ctx.YISO)SYEST.set(x.offer_id,(SYEST.get(x.offer_id)||0)+Number(x.qty||0));});
   const kappa=await loadKappa(U,h);const PROTO=await loadProto(U,h);
-  return {key:base,name:E.name,m1:E.m1,ROWS,PLAN,CF,SMTD,SYEST,KAPPA:kappa,PROTO};}
+  const RACK=new Set();
+  try{const rr=await fetch(U+`/rest/v1/shewhart_rack?month=eq.${encodeURIComponent(ctx.MONTH)}&select=item_key`,{headers:h});
+    if(rr.ok)(await rr.json()).forEach(x=>RACK.add(x.item_key));else console.warn(E.name+': shewhart_rack HTTP '+rr.status);}catch(e){console.warn('shewhart_rack:',e.message);}
+  return {key:base,name:E.name,m1:E.m1,ROWS,PLAN,CF,SMTD,SYEST,KAPPA:kappa,PROTO,RACK};}
 
 function verdict(it){const base=it.baseline_ctx?JSON.parse(it.baseline_ctx):null;
   if(!base||!('orders' in base)){if(it.fact_dev==null)return null;const B=Number(it.baseline_dev||0),T=Number(it.target_dev||0),F=Number(it.fact_dev||0);if(B===T)return F>=B?'success':'fail';const pr=(F-B)/(T-B),tol=Math.abs(T-B)*0.1;if(pr>=1||Math.abs(F-T)<=tol)return 'success';return pr>0?'partial':'fail';}
@@ -2820,13 +2823,13 @@ function topShortfall(m){const rows=[];
       const planMar=pl.plan_qty*pl.price*pl.margin_pct/100*E.KAPPA.k,factMar=E.CF.get(p.product_id)||0,dev=planMar-factMar;
       rows.push({offer:p.offer_id,ent:E.name,planMar,factMar,dev});});});
   return rows.filter(r=>r.dev>0).sort((a,b)=>b.dev-a.dev).slice(0,5);}
-// «Раскачка» — ручной список из «Плана продаж» (localStorage['ba_shewhart_rack'], ключи «юрл:артикул/семейство»)
-function rackKeys(){try{const r=JSON.parse(localStorage.getItem('ba_shewhart_rack')||'[]');return Array.isArray(r)?r:[];}catch(e){return [];}}
-function topRack(m){const keys=rackKeys(),rows=[];
-  keys.forEach(k=>{const i=String(k).indexOf(':');if(i<0)return;const b=k.slice(0,i),X=k.slice(i+1);const E=ENT[b];if(!E)return;
-    E.ROWS.forEach(p=>{if(!(p.offer_id===X||gloveFamily(p.offer_id)===X))return;if((m==='m1')!==E.m1.test(p.offer_id))return;
-      const pl=E.PLAN[p.product_id]||{};const planMar=(pl.plan_qty||0)*(pl.price||0)*(pl.margin_pct||0)/100*E.KAPPA.k,factMar=E.CF.get(p.product_id)||0;
-      rows.push({offer:p.offer_id,ent:E.name,planMar,factMar,dev:planMar-factMar});});});
+// «Раскачка» — ручной список из «Плана продаж» (таблица shewhart_rack, по юрлицу и месяцу; ключ 'юрл:артикул/семейство')
+function topRack(m){const rows=[];
+  ['ip','ooo'].forEach(b=>{const E=ENT[b];if(!E||!E.RACK)return;
+    E.RACK.forEach(k=>{const i=String(k).indexOf(':');if(i<0)return;const X=String(k).slice(i+1);
+      E.ROWS.forEach(p=>{if(!(p.offer_id===X||gloveFamily(p.offer_id)===X))return;if((m==='m1')!==E.m1.test(p.offer_id))return;
+        const pl=E.PLAN[p.product_id]||{};const planMar=(pl.plan_qty||0)*(pl.price||0)*(pl.margin_pct||0)/100*E.KAPPA.k,factMar=E.CF.get(p.product_id)||0;
+        rows.push({offer:p.offer_id,ent:E.name,planMar,factMar,dev:planMar-factMar});});});});
   return rows.slice(0,5);}
 
 /* ---------- отрисовка ---------- */
