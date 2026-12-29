@@ -141,8 +141,10 @@
         .ptip .g { color: #4ade80 !important; } .ptip .r { color: #f87171 !important; } .ptip .y { color: #fde047 !important; }
         .pr-tbl td.tip { cursor: help; }
         .pr-tbl td.tip:hover { background: rgba(124,58,237,.08); }
-        .pr-sub { font-weight: 400; color: #1C0D2E; font-size: 1.02em; margin: 14px 0 2px; }
+        .pr-sub { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-weight: 400; color: #1C0D2E; font-size: 1.02em; margin: 14px 0 2px; }
         .pr-sub .muted { font-size: .82em; }
+        .pr-sortctl { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: .82em; color: #666; }
+        .pr-sortctl select { font-family: 'Forum'; font-size: 1em; color: #1C0D2E; background: #fff; padding: 2px 6px; border: 2px solid rgba(84,66,115,.2); border-radius: 8px; }
         /* каждая из двух таблиц «По товарам» прокручивается автономно */
         .pr-scroll { max-height: min(520px, 46vh); }
         /* кнопка ручного переноса строки в «Раскачку» и обратно */
@@ -957,6 +959,10 @@ let PR_MOVE=new Set();try{const r=JSON.parse(localStorage.getItem('ba_shewhart_r
 const rackKey=it=>it.group?it.gkey:(it.b+':'+it.offer);
 const saveRack=()=>{try{localStorage.setItem('ba_shewhart_rack',JSON.stringify([...PR_MOVE]));}catch(e){}};
 function moveRack(key,dir){if(dir==='to')PR_MOVE.add(key);else PR_MOVE.delete(key);saveRack();if(PR_ARGS)renderProducts(...PR_ARGS);}
+// сортировка каждого списка: 'offer' — по артикулу, 'dev' — по |отклонению| (по убыванию)
+let PR_SORT={a:'offer',b:'offer',r:'offer'};try{const s=JSON.parse(localStorage.getItem('ba_shewhart_sort')||'{}');['a','b','r'].forEach(k=>{if(s[k]==='dev'||s[k]==='offer')PR_SORT[k]=s[k];});}catch(e){}
+const saveSort=()=>{try{localStorage.setItem('ba_shewhart_sort',JSON.stringify(PR_SORT));}catch(e){}};
+function setListSort(k,v){PR_SORT[k]=v;saveSort();if(PR_ARGS)renderProducts(...PR_ARGS);}
 try{const s=JSON.parse(localStorage.getItem('ba_shewhart_prod2')||'{}');if(s.mgr)PR.mgr=s.mgr;}catch(e){}
 let PR_ARGS=null;
 function setPr(k,v){PR[k]=v;try{localStorage.setItem('ba_shewhart_prod2',JSON.stringify({mgr:PR.mgr}));}catch(e){}if(k==='mgr')renderPlan(true);else if(PR_ARGS)renderProducts(...PR_ARGS);}
@@ -1111,7 +1117,6 @@ function renderProductsBody(ents,plans,k,ra,all){
   const okMgr=it=>PR.mgr==='all'||matrixOf(it.b,it.offer)===PR.mgr;
   const okQ=it=>!q||it.offer.toUpperCase().includes(q)||(it.group&&it.members.some(m=>m.offer.toUpperCase().includes(q)));
   const items=all.filter(it=>okMgr(it)&&okQ(it));
-  items.sort((a,b)=>a.offer.localeCompare(b.offer));
   PTIPS=[];
   const fR=v=>v==null?'—':Math.round(v/1000).toLocaleString('ru-RU'),fP=v=>v==null?'—':fmtPct(v),fC=v=>v==null?'—':Math.round(v).toLocaleString('ru-RU'),fQ=v=>v==null?'—':Math.round(v).toLocaleString('ru-RU');
   const ent=b=>ents.length>1?`<span class="muted"> · ${BASES[b].name}</span>`:'';
@@ -1161,17 +1166,21 @@ function renderProductsBody(ents,plans,k,ra,all){
   // разбивка по стороне отклонения: первый список — план ≥ норматива (положительное), второй — план < норматива (отрицательное)
   // «Раскачка» — товары, вручную перенесённые из второго списка (в него не входят)
   const devOf=it=>{const n=normOf(it);if(n==null||!it.p||it.p.mar==null)return null;return it.p.mar-n;};
-  const rack=items.filter(it=>PR_MOVE.has(rackKey(it)));
+  const devAbs=it=>{const d=devOf(it);return d==null?-1:Math.abs(d);};
+  // сортировка списка: по артикулу или по |отклонению| (по убыванию; без отклонения — в конце)
+  const sortList=(list,key)=>key==='dev'?list.slice().sort((a,b)=>devAbs(b)-devAbs(a)||a.offer.localeCompare(b.offer)):list.slice().sort((a,b)=>a.offer.localeCompare(b.offer));
+  const subHead=(text,count,listKey,extra)=>`<div class="pr-sub"><span>${text} <span class="muted">· ${count} поз.${extra||''}</span></span><span class="pr-sortctl">сортировка <select onchange="setListSort('${listKey}',this.value)"><option value="offer"${PR_SORT[listKey]==='offer'?' selected':''}>по артикулу</option><option value="dev"${PR_SORT[listKey]==='dev'?' selected':''}>по отклонению</option></select></span></div>`;
+  const rack=sortList(items.filter(it=>PR_MOVE.has(rackKey(it))),PR_SORT.r);
   const rest=items.filter(it=>!PR_MOVE.has(rackKey(it)));
-  const partA=rest.filter(it=>{const d=devOf(it);return d!=null&&d>=0;});
-  const partB=rest.filter(it=>{const d=devOf(it);return d==null||d<0;});
+  const partA=sortList(rest.filter(it=>{const d=devOf(it);return d!=null&&d>=0;}),PR_SORT.a);
+  const partB=sortList(rest.filter(it=>{const d=devOf(it);return d==null||d<0;}),PR_SORT.b);
   const body=document.getElementById('prBody');
   body.innerHTML=items.length?
-    `<div class="pr-sub">Положительное отклонение (план ≥ норматива) <span class="muted">· ${partA.length} поз.</span></div>`+
+    subHead('Положительное отклонение (план ≥ норматива)',partA.length,'a')+
       (partA.length?`<div class="tbl-wrap pr-scroll">${tbl(partA,null)}</div>`:'<div class="empty">—</div>')+
-    `<div class="pr-sub">Отрицательное отклонение (план &lt; норматива) либо нет норматива/плана <span class="muted">· ${partB.length} поз. · кнопка → у артикула переносит в «Раскачку»</span></div>`+
+    subHead('Отрицательное отклонение (план &lt; норматива) либо нет норматива/плана',partB.length,'b',' · кнопка → у артикула переносит в «Раскачку»')+
       (partB.length?`<div class="tbl-wrap pr-scroll">${tbl(partB,'to')}</div>`:'<div class="empty">—</div>')+
-    `<div class="pr-sub">Раскачка <span class="muted">· ${rack.length} поз. · кнопка ← у артикула возвращает во вторую таблицу</span></div>`+
+    subHead('Раскачка',rack.length,'r',' · кнопка ← у артикула возвращает во вторую таблицу')+
       (rack.length?`<div class="tbl-wrap pr-scroll">${tbl(rack,'from')}</div>`:'<div class="empty">Пока пусто — добавьте товары из второй таблицы кнопкой →</div>')
     :'<div class="empty">Нет товаров по фильтру</div>';
   bindPrTip();
