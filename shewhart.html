@@ -129,6 +129,19 @@
         .pr-tbl tr.tg-neg td { background: rgba(227,61,120,.38); }
         .pr-tbl tr.pr-member td:first-child { padding-left: 24px; color: #544273; }
         .pr-tbl tr.pr-total td { font-weight: 700; border-top: 2px solid rgba(84,66,115,.25); position: sticky; bottom: 0; background: #fff; }
+        /* подсказка к ячейкам «цель» (оформление как .ptip в purchase.html) */
+        .ptip { position: fixed; z-index: 9999; min-width: 200px; max-width: 430px; background: rgba(28,13,46,.95); color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 12px; line-height: 1.32; box-shadow: 0 12px 32px rgba(28,13,46,.35); pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .16s, transform .16s; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+        .ptip.on { opacity: 1; transform: none; }
+        .ptip .h { font-size: 1.05em; margin-bottom: 6px; color: #fde047; }
+        .ptip table { border-collapse: collapse; width: 100%; }
+        .ptip td { padding: 1px 0; border: 0; background: none; color: #e2e8f0; white-space: nowrap; }
+        .ptip td.v { text-align: right; padding-left: 14px; white-space: nowrap; color: #fff; }
+        .ptip .g { color: #4ade80 !important; } .ptip .r { color: #f87171 !important; } .ptip .y { color: #fde047 !important; }
+        .ptip .m { color: #94a3b8; margin-top: 6px; font-size: .9em; white-space: normal; }
+        .pr-tbl td.tip { cursor: help; }
+        .pr-tbl td.tip:hover { background: rgba(124,58,237,.08); }
+        .pr-sub { font-weight: 400; color: #1C0D2E; font-size: 1.02em; margin: 14px 0 2px; }
+        .pr-sub .muted { font-size: .82em; }
         .muted { color: #94a3b8; }
         .warn { color: #b45309; }
         .method { margin-top: 10px; font-size: .95em; color: #544273; line-height: 1.55; }
@@ -731,9 +744,6 @@ async function renderPlan(fast){
           <select id="pbaseTo" class="hide" onchange="setBase('plan')" title="Конец базы"></select></div>
         <div class="ctl modes" title="Положение цели товара среди тех, где выручка и маржинальность цели в коридоре LCL–UCL">${Object.keys(TGT_MODES).map(m=>`<button type="button" class="modebtn" id="mode_${m}" onclick="setMode('${m}')">${TGT_MODES[m]}</button>`).join('')}</div>
         <div class="ctl" title="Шкала маржи цели: −100 — Stress Min, 0 — Real, +100 — Target Max; между ними — маржа линейно, у каждого товара внутри коридоров"><span class="ctl-label" title="Маржа цели: наименьшая допустимая">маржа: min</span><button type="button" class="stepbtn" onclick="stepTgtS(-5)" title="Маржа цели ниже на 5 делений">−</button><input type="range" id="planTgt" min="-100" max="100"  step="1" value="0" oninput="setTgtS(this.value)" style="width:90px;accent-color:#7c3aed"><button type="button" class="stepbtn" onclick="stepTgtS(5)" title="Маржа цели выше на 5 делений">+</button><span class="ctl-label" title="Маржа цели: наибольшая допустимая">max</span></div>
-        <div class="ctl"><span class="ctl-label">Сортировка</span><select id="prSort" onchange="setPr('sort',this.value)">
-          <option value="marGap" title="план − цель маржи, по убыванию">разрыв маржи ↓</option><option value="tgtGap" title="цель − медиана маржи, по убыванию">потенциал ↓</option><option value="revGap" title="план − медиана выручки, по убыванию">разрыв выручки ↓</option>
-          <option value="planRev">план выручки ↓</option><option value="offer">артикул</option></select></div>
         <div class="ctl" style="margin-left:auto"><button type="button" class="xlsbtn" onclick="exportPlan()" title="Действующий план месяца по товарам (с учётом менеджера) — в Excel">↓ Excel</button></div>
       </div>
       <input type="text" id="prQ" class="search-full" placeholder="Поиск по артикулу…" oninput="setPr('q',this.value)">
@@ -800,10 +810,145 @@ function gloveFamily(offer){
   for(let i=2;i<s.length;i++)if(GLV_COLORS.has(s[i])){const e=/^\d+$/.test(s[i+1]||'')?i+1:i;return e>i||e<s.length-1?s.slice(0,e+1).join('-'):null;}   // фасовка (число после цвета) — часть группы, 10.11.2026
   return null;
 }
+// норматив маржи из «Матрица_Ozon_закупки (1).xlsx» (лист «Матрица», столбец O «Норматив маржи, ₽ / 30 дней»):
+// ИП — блок «Основной магазин» (строки 6–96), ООО — блок «Магазин ООО» (строки 121–164); перчатки в матрице записаны
+// семейством GLY-…* (N) → ключ GLV-… (как gloveFamily на странице). Постоянный ориентир, не зависит от месяца.
+const NORM={
+  ip: {
+    'BAG-BLK-120L-30':50000,
+    'BAG-BLK-240L-50':30000,
+    'BAG-BLK-30L-20':100000,
+    'BAG-PUR-60L-20':120000,
+    'CAP-CHAR-BLK-100':50000,
+    'CAP-CHAR-BLK-1000':60000,
+    'CAP-CHAR-BLK-50':30000,
+    'CAP-CHAR-BLU-100':30000,
+    'CAP-CHAR-BLU-50':10000,
+    'CAP-CHAR-PNK-100':30000,
+    'CAP-CHAR-PNK-50':11000,
+    'CAP-CHAR-PUR-100':20000,
+    'CAP-CHAR-PUR-50':7000,
+    'CAP-CHAR-WHT-100':230000,
+    'CAP-CHAR-WHT-1000':100000,
+    'CAP-CHAR-WHT-50':30000,
+    'CAP-CHAR-WHT-500':40000,
+    'GLV-ELM-BLK':850000,
+    'GLV-ELM-BLU':50000,
+    'GLV-ELM-ELM-GRY-50':80000,
+    'GLV-ELM-PNK-100':30000,
+    'GLV-ELM-PNK-50':380000,
+    'GLV-LAT-ADM-YLW':30000,
+    'GLV-LAT-ADM-YLW-1':150000,
+    'GLV-LAT-ADM-YLW-3':130000,
+    'GLV-NIT-ADM-BLU-50':0,
+    'GLV-NIT-BNV-BLK-50':350000,
+    'GLV-NIT-BNV-BLU-100':350000,
+    'GLV-NIT-BNV-BLU-50':100000,
+    'GLV-NIT-BNV-BLU-500':0,
+    'GLV-NIT-MTX-BLU-50':200000,
+    'GLV-NIT-MTX-PUR-50':150000,
+    'GLV-NIT-PRM-BLK-50':200000,
+    'GLV-NIT-PRM-BLU-50':200000,
+    'GLV-NIT-PRM-PNK-50':0,
+    'GLV-NIT-PRM-PUR-50':100000,
+    'GLV-VIN-MTX-CLR-50':0,
+    'GLV-VIN-PRM-CLR-50':0,
+    'LAMP-CLP-BLK-3W':50000,
+    'LAMP-CLP-SLV-3W':130000,
+    'LAMP-CLP-WHT-3W':70000,
+    'LAMP-CLP-WHT-STD':0,
+    'LAMP-STD-WHT':30000,
+    'MASK-LIFT-PNK':0,
+    'MASK-LIFT-WHT':0,
+    'MSK-DISP-3PLY-BLU':300000,
+    'MSK-DISP-4PLY-BLK':250000,
+    'MSK-DISP-4PLY-PNK':250000,
+    'MSK-DISP-4PLY-PUR':90000,
+    'RATTAN-CHOC-100M':25000,
+    'RATTAN-CHOC-200M':35000,
+    'RATTAN-CHOC-300M':50000,
+    'RATTAN-CHOC-500M':75000,
+    'RATTAN-GRY-100M':0,
+    'RATTAN-WHT-100M':30000,
+    'RNC-COAT-BLK-EVA':30000,
+    'RNC-COAT-BTN-BLU':0,
+    'RNC-COAT-DBL-BLK':70000,
+    'RNC-COAT-YEL':30000,
+    'RNC-COAT-YEL-EVA':30000,
+    'RNC-PNC-EVA-GRN-120MC':0,
+    'SEAL-L-WHT-10M':250000,
+    'SHOECOV-DBL-BLU-450PR':300000,
+    'SHOECOV-DBL-WHT-BLU-450PR-S65':200000,
+    'SHOECOV-DP-2EL-WHT-50PR':80000,
+    'SHOECOV-DP-2EL-WHT-GRN-50PR':150000,
+    'SHOECOV-DP-2EL-WHT-PUR-50PR':150000,
+    'SHOECOV-ECO-STD-WHT-50PR':250000,
+    'SHOECOV-OP-2EL-WHT-25PR':250000,
+    'SHOECOV-STD-BLK-950PR':563000,
+    'SHOECOV-STD-BLK-WHT-50PR':250000,
+    'SHOECOV-STD-BLU-WHT-500PR':500000,
+    'SHOECOV-STD-PUR-WHT-500PR':500000,
+    'SHOECOV-STD-PUR-WHT-50PR':125000,
+    'SHOECOV-STD-WHT-GRN-500PR':300000,
+    'SHOECOV-STD-WHT-ORG-500PR':300000,
+    'WIPE-BLU-170':0,
+    'WIPE-ORG-120':0,
+    'WIPE-ORG-180':0,
+    'WIPE-ORG-240':0,
+    'WIPE-ORG-300':0,
+    'WIPE-ORG-32':0,
+    'WIPE-ORG-60':0,
+    'WIPE-PNK-100':0,
+    'WIPE-PNK-200':0,
+    'WL-35X70-ROLL':275000,
+    'WL-45X90-ROLL':100000,
+    'WL-STD-20X20':25000,
+    'WL-STD-30X30':40000,
+    'WL-STD-35X70':300000,
+    'WL-STD-45X90':250000,
+  },
+  ooo: {
+    'BAG-BLK-30L-30':20000,
+    'BAG-BLK-30L-60':30000,
+    'BAG-BLK-30L-90':70000,
+    'BAG-BLK-35L-30':30000,
+    'BAG-BLK-35L-60':30000,
+    'BAG-BLK-35L-90':100000,
+    'BAG-PUR-30L-100':70000,
+    'BAG-PUR-60L-30':40000,
+    'BAG-PUR-60L-60':100000,
+    'BAG-PUR-60L-90':200000,
+    'CAP-CHAR-BLK-500':30000,
+    'CAP-CHAR-BLU-1000':0,
+    'CAP-CHAR-BLU-500':15000,
+    'CAP-CHAR-WHT-500':30000,
+    'CAP-DIS-PNK-100':50000,
+    'CAP-DIS-PNK-50':70000,
+    'CLTHCOV-10MC-CLR-60X145-5':100000,
+    'FW-SF-06x3':50000,
+    'FW-SF-08x3':100000,
+    'FW-SF-10x3':100000,
+    'INS-CRK-BLT-BOR-8':50000,
+    'ML-PL-LAV-6':0,
+    'ML-SEC-LAV-2':200000,
+    'MS-COIL-GR-10':20000,
+    'MS-SPR-100':30000,
+    'SCI-UNI-STEEL-8CM':30000,
+    'SE-D-BR-10':150000,
+    'SE-E-WH-10':150000,
+    'SHOECOV-2EL-BLU-500PR':300000,
+    'SHOECOV-LGT-BLU-950PR':270000,
+    'SHOECOV-STR-BLU-250PR':150000,
+    'WL-STD-35X70-100PC':200000,
+    'WL-STD-35X70-40':100000,
+    'WL-STD-45X90-40G':30000,
+  },
+};
+let PTIPS=[];   // содержимое подсказок к ячейкам «цель» (индекс — в data-ti)
 let PR={mgr:'all',q:'',sort:'offer'};const PR_OPEN=new Set();
-try{const s=JSON.parse(localStorage.getItem('ba_shewhart_prod2')||'{}');if(s.mgr)PR.mgr=s.mgr;if(s.sort)PR.sort=s.sort;}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('ba_shewhart_prod2')||'{}');if(s.mgr)PR.mgr=s.mgr;}catch(e){}
 let PR_ARGS=null;
-function setPr(k,v){PR[k]=v;try{localStorage.setItem('ba_shewhart_prod2',JSON.stringify({mgr:PR.mgr,sort:PR.sort}));}catch(e){}if(k==='mgr')renderPlan(true);else if(PR_ARGS)renderProducts(...PR_ARGS);}
+function setPr(k,v){PR[k]=v;try{localStorage.setItem('ba_shewhart_prod2',JSON.stringify({mgr:PR.mgr}));}catch(e){}if(k==='mgr')renderPlan(true);else if(PR_ARGS)renderProducts(...PR_ARGS);}
 // ряд товара по точкам юрлица: нет строки за день/неделю, а у юрлица данные есть — 0 (товар не продавался), иначе нет данных
 function prodPoints(D,pid){
   const pd=D.pd.get(pid),pw=D.pw.get(pid);
@@ -901,15 +1046,12 @@ function itemCalc(P,plan,k,ra,price){
   const qtyTxt=`заказы = выручка ÷ фактическая средняя цена дней (Σ выручки ÷ Σ шт). Медиана: цена базы ${pr0!=null?fmtRub(pr0):'—'}. Цель: шт по прямой между точками, цена цели ≈ ${r.priceT!=null?fmtRub(r.priceT):'—'}. `+segTxt;
   return {c,r,p,base,from,segTxt,segTxtR:segTxt,qtyTxt,seg:B.seg,A,B};
 }
-// место плана в коридоре — коротко (полный текст — в подсказке)
-function placeTag(v,c){
-  if(v==null)return '<span class="muted">—</span>';
-  if(!c)return '<span class="muted" title="мало точек в базе">н/д</span>';
-  const full=placeText(v,c).replace(/<[^>]+>/g,'');
-  if(v>c.ucl)return `<span class="pl-bad" title="${full}">&gt;UCL</span>`;
-  if(v>=c.cl)return `<span class="pl-ok" title="${full}">${Math.round((v-c.cl)/(c.ucl-c.cl)*100)}%</span>`;
-  if(v>=c.lcl)return `<span class="pl-low" title="${full}">&lt;мед</span>`;
-  return `<span class="pl-bad" title="${full}">&lt;LCL</span>`;
+// место плана в коридоре для подсказки: [текст, цвет (g/y/r)]
+function placeShort(v,c){
+  if(v==null)return ['—',null];
+  if(!c)return ['мало точек в базе',null];
+  const col=v>c.ucl?'r':v>=c.cl?'g':v>=c.lcl?'y':'r';
+  return [placeText(v,c).replace(/<[^>]+>/g,''),col];
 }
 function renderProducts(...a){const prev=CTX;CTX='plan';try{renderProductsBody(...a);}finally{CTX=prev;}}
 // позиции: все неархивные товары юрлица (у новых без продаж медиана и цель — «—»); перчатки от 2 товаров — группой
@@ -952,17 +1094,14 @@ function renderProductsBody(ents,plans,k,ra,all){
       <div class="tbl-wrap" id="prBody" style="max-height:640px"></div>`;
     card.dataset.ready='1';
   }
-  document.getElementById('prSort').value=PR.sort in {marGap:1,tgtGap:1,revGap:1,planRev:1,offer:1}?PR.sort:'offer';
-  document.getElementById('prHint').innerHTML=planEditable()?`· <span class="ed-mark">✎</span> ячейки плана правятся и сразу сохраняются в план ${monthName(PLAN_MK)} · суммы — тыс ₽`
-    :`· план ${monthName(PLAN_MK)} — прошлый месяц, только просмотр · суммы — тыс ₽`;
+  document.getElementById('prHint').innerHTML=planEditable()?`· <span class="ed-mark">✎</span> ячейки плана правятся и сразу сохраняются в план ${monthName(PLAN_MK)} · суммы — тыс ₽ · наведение на «цель» — медиана и отклонение`
+    :`· план ${monthName(PLAN_MK)} — прошлый месяц, только просмотр · суммы — тыс ₽ · наведение на «цель» — медиана и отклонение`;
   const q=PR.q.trim().toUpperCase();
   const okMgr=it=>PR.mgr==='all'||matrixOf(it.b,it.offer)===PR.mgr;
   const okQ=it=>!q||it.offer.toUpperCase().includes(q)||(it.group&&it.members.some(m=>m.offer.toUpperCase().includes(q)));
   const items=all.filter(it=>okMgr(it)&&okQ(it));
-  const gap=(it,f,rf)=>it.p&&it.r[rf||f]!=null?it.p[f]-it.r[rf||f]:-Infinity;
-  const sorters={marGap:it=>-gap(it,'mar','marT'),tgtGap:it=>-((it.r.marT||0)-(it.r.mar||0)),revGap:it=>-gap(it,'rev'),planRev:it=>-(it.p?it.p.rev:-1)};
-  const so=sorters[PR.sort]||(PR.sort==='offer'?null:sorters.marGap);
-  items.sort(!so?(a,b)=>a.offer.localeCompare(b.offer):(a,b)=>so(a)-so(b)||a.offer.localeCompare(b.offer));
+  items.sort((a,b)=>a.offer.localeCompare(b.offer));
+  PTIPS=[];
   const fR=v=>v==null?'—':Math.round(v/1000).toLocaleString('ru-RU'),fP=v=>v==null?'—':fmtPct(v),fC=v=>v==null?'—':Math.round(v).toLocaleString('ru-RU'),fQ=v=>v==null?'—':Math.round(v).toLocaleString('ru-RU');
   const ent=b=>ents.length>1?`<span class="muted"> · ${BASES[b].name}</span>`:'';
   // правка: только товар (не группа) и текущий / будущий месяц; без плана — показываем цену товара и 0
@@ -971,33 +1110,77 @@ function renderProductsBody(ents,plans,k,ra,all){
     const g=plans[ents.indexOf(it.b)],raw=g.raw.get(it.pid);
     const shown=raw?{plan_qty:fQ(raw.plan_qty),price:fC(raw.price),margin_pct:fP(raw.margin_pct)}[f]:'—';
     return `<td class="ed" title="${PLAN_FIELDS[f]} — нажмите, чтобы изменить (сохраняется сразу в план)" onclick="editPlan(this,'${it.b}','${esc(it.pid)}','${f}')">${shown}</td>`;};
-  const tg=(it,txt,t)=>`<td class="num tgt" title="${esc(t||it.segTxt)}">${txt}</td>`;
+  // норматив маржи товара (₽ / 30 дн): перчатки — по семейству (gloveFamily), иначе — по артикулу
+  const normOf=it=>{const m=NORM[it.b];if(!m)return null;const k=it.group?it.offer:(gloveFamily(it.offer)||it.offer);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;};
+  // ячейка «цель» с подсказкой (медиана и отклонение плана в коридоре) — оформление .ptip, как в purchase.html
+  const tgCell=(txt,tip)=>{const ti=PTIPS.push(tip)-1;return `<td class="num tgt tip" data-ti="${ti}">${txt}</td>`;};
+  const tipMed=(h,med,plan,c,seg)=>({h,rows:[['Медиана',med],['Отклонение (план)',...placeShort(plan,c)]],m:seg});
   // подсветка по маржинальности цели: < 0 — ярко-розовая, 0…5% — бледно-розовая (решение владельца 29.10.2026)
   const tgCls=it=>{const v=it.r.pctT;return v==null?'':v<0?' tg-neg':v<5?' tg-low':'';};
   const lnk=it=>`<span class="rnp-link" title="Рука на пульсе${it.group?' группы':''}" onclick="openRnp(event,'${it.b}','${esc(it.offer)}')">${esc(it.offer)}</span>`;
-  const tr=(it,cls,label)=>`<tr class="${cls}${tgCls(it)}"${it.group?` onclick="togglePr('${it.gkey}')" style="cursor:pointer"`:''}><td>${label}${ent(it.b)}</td>`+
+  const tr=(it,cls,label,isMember)=>`<tr class="${cls}${tgCls(it)}"${it.group?` onclick="togglePr('${it.gkey}')" style="cursor:pointer"`:''}><td>${label}${ent(it.b)}</td>`+
     (isAuto()?`<td class="muted" title="${esc(it.from||'')}">${it.from?esc(it.from.replace('с ','').replace(' (мало данных)','*')):''}</td>`:'')+
-    `<td class="num bs">${fR(it.r.rev)}</td>${tg(it,fR(it.r.revT),it.segTxtR)}<td>${fR(it.p&&it.p.rev)}</td><td>${placeTag(it.p&&it.p.rev,it.c.rev)}</td>`+
-    `<td class="num bs">${fP(it.r.pct)}</td>${tg(it,fP(it.r.pctT))}${ed(it,'margin_pct',fP(it.p&&it.p.pct))}<td>${placeTag(it.p&&it.p.pct,it.c.pct)}</td>`+
-    `<td class="num bs">${fR(it.r.mar)}</td>${tg(it,fR(it.r.marT),it.segTxtR+'; '+it.segTxt)}<td>${fR(it.p&&it.p.mar)}</td><td>${placeTag(it.p&&it.p.mar,it.c.mar)}</td>`+
-    `<td class="num bs">${fQ(it.r.qty)}</td>${tg(it,fQ(it.r.qtyT),it.qtyTxt)}${ed(it,'plan_qty',fQ(it.p&&it.p.qty))}<td>${placeTag(it.p&&it.p.qty,it.c.qty)}</td>`+
-    `<td class="num bs" title="фактическая средняя цена дней базы (Σ выручки ÷ Σ шт)">${fC(it.r.price)}</td>${tg(it,fC(it.r.priceT),it.qtyTxt)}${ed(it,'price',fC(it.p&&it.p.price))}<td>${placeTag(it.p&&it.p.price,it.c.price)}</td></tr>`;
-  let html='';
-  items.forEach(it=>{
-    if(!it.group){html+=tr(it,'',lnk(it));return;}
-    const open=PR_OPEN.has(it.gkey)||!!q;
-    html+=tr(it,'pr-group',`${open?'▾':'▸'} ${lnk(it)} <span class="muted">(${it.members.length} шт)</span>`);
-    if(open)it.members.forEach(m=>{html+=tr(m,'pr-member',lnk(m));});
-  });
-  // итог: суммы по позициям (не медиана итога — см. общий блок)
-  const tot=(src,key)=>items.reduce((s,it)=>s+((it[src]&&it[src][key])||0),0);
-  const tRR=tot('r','rev'),tTRv=tot('r','revT'),tPR=tot('p','rev'),tRM=tot('r','mar'),tTM=tot('r','marT'),tPM=tot('p','mar'),tRQ=tot('r','qty'),tTQ=tot('r','qtyT'),tPQ=tot('p','qty');
-  // итоговая маржинальность — от GMV (Σ маржи ÷ Σ выручка × κ), как Σmar ÷ Σrevn; план — от плановой выручки (так задан план)
-  const gM=items.reduce((s,it)=>s+(it.r.mar!=null?it.r.gmv||0:0),0),gT=items.reduce((s,it)=>s+(it.r.marT!=null?it.r.gmvT||0:0),0);
-  html+=`<tr class="pr-total"><td>Итого ${items.length} поз.</td>${isAuto()?'<td></td>':''}<td class="num bs">${fR(tRR)}</td><td class="num tgt">${fR(tTRv)}</td><td>${fR(tPR)}</td><td></td><td class="num bs">${fP(gM>0?tRM/gM*100:null)}</td><td class="num tgt">${fP(gT>0?tTM/gT*100:null)}</td><td>${fP(tPR>0?tot('p','marRaw')/tPR*100:null)}</td><td></td><td class="num bs">${fR(tRM)}</td><td class="num tgt">${fR(tTM)}</td><td>${fR(tPM)}</td><td></td><td class="num bs">${fQ(tRQ)}</td><td class="num tgt">${fQ(tTQ)}</td><td>${fQ(tPQ)}</td><td></td><td class="num bs">${fC(tRQ>0?items.reduce((s,it)=>s+(it.r.qty?it.r.rev:0),0)/tRQ:null)}</td><td class="num tgt">${fC(tTQ>0?items.reduce((s,it)=>s+(it.r.qtyT?it.r.revT:0),0)/tTQ:null)}</td><td>${fC(tPQ>0?tPR/tPQ:null)}</td><td></td></tr>`;
-  document.getElementById('prBody').innerHTML=items.length?`<table class="plan-tbl pr-tbl"><tr><th rowspan="2">Артикул</th>${isAuto()?'<th rowspan="2" title="начало общей базы товара (* — мало данных)">База</th>':''}<th colspan="4" class="bs">Выручка, тыс ₽</th><th colspan="4" class="bs">Маржинальность</th><th colspan="4" class="bs">Маржа, тыс ₽</th><th colspan="4" class="bs">Заказы, шт</th><th colspan="4" class="bs">Цена, ₽</th></tr>
-    <tr>${'<th class="bs">мед.</th><th>цель</th><th>план</th><th title="где план в коридоре: N% пути от медианы до UCL, >UCL, <мед, <LCL">откл.</th>'.repeat(5)}</tr>${html}</table>`
+    `${tgCell(fR(it.r.revT),tipMed('Выручка · цель',fR(it.r.rev),it.p&&it.p.rev,it.c.rev,it.segTxtR))}<td>${fR(it.p&&it.p.rev)}</td>`+
+    `${tgCell(fP(it.r.pctT),tipMed('Маржинальность · цель',fP(it.r.pct),it.p&&it.p.pct,it.c.pct,it.segTxt))}${ed(it,'margin_pct',fP(it.p&&it.p.pct))}`+
+    `${tgCell(fR(it.r.marT),tipMed('Маржа · цель',fR(it.r.mar),it.p&&it.p.mar,it.c.mar,it.segTxtR+'; '+it.segTxt))}<td>${fR(it.p&&it.p.mar)}</td><td class="num" title="Норматив маржи, ₽ / 30 дней (из матрицы Ozon)">${!isMember&&normOf(it)!=null?fR(normOf(it)):'<span class="muted">—</span>'}</td>`+
+    `${tgCell(fQ(it.r.qtyT),tipMed('Заказы, шт · цель',fQ(it.r.qty),it.p&&it.p.qty,it.c.qty,it.qtyTxt))}${ed(it,'plan_qty',fQ(it.p&&it.p.qty))}`+
+    `${tgCell(fC(it.r.priceT),tipMed('Средняя цена · цель',fC(it.r.price),it.p&&it.p.price,it.c.price,it.qtyTxt))}${ed(it,'price',fC(it.p&&it.p.price))}</tr>`;
+  // одна таблица части списка: одинаковая шапка + строки + свой итог
+  const tbl=list=>{
+    let rows='';
+    list.forEach(it=>{
+      if(!it.group){rows+=tr(it,'',lnk(it));return;}
+      const open=PR_OPEN.has(it.gkey)||!!q;
+      rows+=tr(it,'pr-group',`${open?'▾':'▸'} ${lnk(it)} <span class="muted">(${it.members.length} шт)</span>`);
+      if(open)it.members.forEach(m=>{rows+=tr(m,'pr-member',lnk(m),true);});
+    });
+    // итог: суммы по позициям части (не медиана итога — см. общий блок)
+    const tot=(src,key)=>list.reduce((s,it)=>s+((it[src]&&it[src][key])||0),0);
+    const tTRv=tot('r','revT'),tPR=tot('p','rev'),tTM=tot('r','marT'),tPM=tot('p','mar'),tTQ=tot('r','qtyT'),tPQ=tot('p','qty');
+    const tNorm=list.reduce((s,it)=>s+(normOf(it)||0),0);
+    // итоговая маржинальность — от GMV (Σ маржи ÷ Σ выручка × κ), как Σmar ÷ Σrevn; план — от плановой выручки (так задан план)
+    const gT=list.reduce((s,it)=>s+(it.r.marT!=null?it.r.gmvT||0:0),0);
+    const total=`<tr class="pr-total"><td>Итого ${list.length} поз.</td>${isAuto()?'<td></td>':''}`+
+      `<td class="num bs">${fR(tTRv)}</td><td>${fR(tPR)}</td>`+
+      `<td class="num bs">${fP(gT>0?tTM/gT*100:null)}</td><td>${fP(tPR>0?tot('p','marRaw')/tPR*100:null)}</td>`+
+      `<td class="num bs">${fR(tTM)}</td><td>${fR(tPM)}</td><td class="num">${tNorm?fR(tNorm):'<span class="muted">—</span>'}</td>`+
+      `<td class="num bs">${fQ(tTQ)}</td><td>${fQ(tPQ)}</td>`+
+      `<td class="num bs">${fC(tTQ>0?list.reduce((s,it)=>s+(it.r.qtyT?it.r.revT:0),0)/tTQ:null)}</td><td>${fC(tPQ>0?tPR/tPQ:null)}</td></tr>`;
+    return `<table class="plan-tbl pr-tbl"><tr><th rowspan="2">Артикул</th>${isAuto()?'<th rowspan="2" title="начало общей базы товара (* — мало данных)">База</th>':''}<th colspan="2" class="bs">Выручка, тыс ₽</th><th colspan="2" class="bs">Маржинальность</th><th colspan="3" class="bs">Маржа, тыс ₽</th><th colspan="2" class="bs">Заказы, шт</th><th colspan="2" class="bs">Цена, ₽</th></tr>
+      <tr><th class="bs">цель</th><th>план</th><th class="bs">цель</th><th>план</th><th class="bs">цель</th><th>план</th><th>норматив</th><th class="bs">цель</th><th>план</th><th class="bs">цель</th><th>план</th></tr>${rows}${total}</table>`;
+  };
+  // разбивка: первая часть — |план маржи − норматив| ÷ норматив ≤ 20%; вторая — больше 20% либо нет норматива/плана
+  const diffOf=it=>{const n=normOf(it);if(n==null||n<=0||!it.p||it.p.mar==null)return null;return Math.abs(it.p.mar-n)/n;};
+  const partA=items.filter(it=>{const d=diffOf(it);return d!=null&&d<=0.2;});
+  const partB=items.filter(it=>{const d=diffOf(it);return d==null||d>0.2;});
+  const body=document.getElementById('prBody');
+  body.innerHTML=items.length?
+    `<div class="pr-sub">В пределах ±20% от норматива <span class="muted">· ${partA.length} поз.</span></div>`+
+      (partA.length?tbl(partA):'<div class="empty">—</div>')+
+    `<div class="pr-sub">Отклонение более 20% либо нет норматива/плана <span class="muted">· ${partB.length} поз.</span></div>`+
+      (partB.length?tbl(partB):'<div class="empty">—</div>')
     :'<div class="empty">Нет товаров по фильтру</div>';
+  bindPrTip();
+}
+// карточка-подсказка ячеек (оформление как .ptip в purchase.html): медиана и отклонение плана
+function ptipHtml(o){
+  return `${o.h!=null?`<div class="h">${esc(o.h)}</div>`:''}`+
+    (o.rows?`<table>${o.rows.map(r=>{const [l,v,c]=r;return `<tr><td>${esc(l)}</td><td class="v ${c||''}">${esc(String(v))}</td></tr>`;}).join('')}</table>`:'')+
+    (o.m?`<div class="m">${esc(o.m)}</div>`:'');
+}
+function bindPrTip(){
+  const box=document.getElementById('prBody');if(!box||box._tip)return;box._tip=1;
+  const tp=document.createElement('div');tp.className='ptip';document.body.appendChild(tp);
+  let cur=null;const off=()=>{if(cur)cur.classList.remove('hl');cur=null;tp.classList.remove('on');};
+  box.addEventListener('mouseover',e=>{
+    const td=e.target.closest('td.tip');if(td===cur)return;off();if(!td||!box.contains(td))return;
+    cur=td;const o=PTIPS[+td.dataset.ti];if(!o)return;
+    tp.innerHTML=ptipHtml(o);
+    const r=td.getBoundingClientRect(),w=tp.offsetWidth,h=tp.offsetHeight;let x=r.left+r.width/2-w/2,y=r.top-h-10;if(y<8)y=r.bottom+10;
+    if(y+h>innerHeight-8)y=Math.max(8,Math.min(r.top-h-10,innerHeight-h-8));
+    tp.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px';tp.style.top=y+'px';requestAnimationFrame(()=>tp.classList.add('on'));
+  });
+  box.addEventListener('mouseleave',off);window.addEventListener('scroll',off,true);
 }
 // окно РНП по щелчку на артикул (16.11.2026, решение владельца — как на главной, вид «РНП»): Ozon — plan.html?embed=1 своего юрлица,
 // WB — wb-pulse.html?embed=1; у группы перчаток — РНП группы (семейство). Метки v — те же, что PR_RNP_V / PR_WB_V в index.html (менять вместе)
