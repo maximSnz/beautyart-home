@@ -1158,18 +1158,18 @@ function renderProductsBody(ents,plans,k,ra,all){
     return `<table class="plan-tbl pr-tbl"><tr><th rowspan="2" class="sub">Артикул</th>${isAuto()?'<th rowspan="2" class="sub" title="начало общей базы товара (* — мало данных)">База</th>':''}<th colspan="2" class="bs mhead">Выручка, тыс ₽</th><th colspan="2" class="bs mhead">Маржинальность</th><th colspan="4" class="bs mhead">Маржа, тыс ₽</th><th colspan="2" class="bs mhead">Заказы, шт</th><th colspan="2" class="bs mhead">Цена, ₽</th></tr>
       <tr><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="sub">норматив</th><th class="sub" title="план − норматив, тыс ₽: зелёный — план ≥ норматива, красный — ниже">откл.</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th></tr>${rows}${total}</table>`;
   };
-  // разбивка: первая часть — |план маржи − норматив| ÷ норматив ≤ 20%; вторая — больше 20% либо нет норматива/плана
-  // «Раскачка» — товары, вручную перенесённые из второй таблицы (в неё не входят)
-  const diffOf=it=>{const n=normOf(it);if(n==null||n<=0||!it.p||it.p.mar==null)return null;return Math.abs(it.p.mar-n)/n;};
+  // разбивка по стороне отклонения: первый список — план ≥ норматива (положительное), второй — план < норматива (отрицательное)
+  // «Раскачка» — товары, вручную перенесённые из второго списка (в него не входят)
+  const devOf=it=>{const n=normOf(it);if(n==null||!it.p||it.p.mar==null)return null;return it.p.mar-n;};
   const rack=items.filter(it=>PR_MOVE.has(rackKey(it)));
   const rest=items.filter(it=>!PR_MOVE.has(rackKey(it)));
-  const partA=rest.filter(it=>{const d=diffOf(it);return d!=null&&d<=0.2;});
-  const partB=rest.filter(it=>{const d=diffOf(it);return d==null||d>0.2;});
+  const partA=rest.filter(it=>{const d=devOf(it);return d!=null&&d>=0;});
+  const partB=rest.filter(it=>{const d=devOf(it);return d==null||d<0;});
   const body=document.getElementById('prBody');
   body.innerHTML=items.length?
-    `<div class="pr-sub">В пределах ±20% от норматива <span class="muted">· ${partA.length} поз.</span></div>`+
+    `<div class="pr-sub">Положительное отклонение (план ≥ норматива) <span class="muted">· ${partA.length} поз.</span></div>`+
       (partA.length?`<div class="tbl-wrap pr-scroll">${tbl(partA,null)}</div>`:'<div class="empty">—</div>')+
-    `<div class="pr-sub">Отклонение более 20% либо нет норматива/плана <span class="muted">· ${partB.length} поз. · кнопка → у артикула переносит в «Раскачку»</span></div>`+
+    `<div class="pr-sub">Отрицательное отклонение (план &lt; норматива) либо нет норматива/плана <span class="muted">· ${partB.length} поз. · кнопка → у артикула переносит в «Раскачку»</span></div>`+
       (partB.length?`<div class="tbl-wrap pr-scroll">${tbl(partB,'to')}</div>`:'<div class="empty">—</div>')+
     `<div class="pr-sub">Раскачка <span class="muted">· ${rack.length} поз. · кнопка ← у артикула возвращает во вторую таблицу</span></div>`+
       (rack.length?`<div class="tbl-wrap pr-scroll">${tbl(rack,'from')}</div>`:'<div class="empty">Пока пусто — добавьте товары из второй таблицы кнопкой →</div>')
