@@ -145,6 +145,9 @@
         .pr-sub .muted { font-size: .82em; }
         /* каждая из двух таблиц «По товарам» прокручивается автономно */
         .pr-scroll { max-height: min(520px, 46vh); }
+        /* кнопка ручного переноса строки в «Раскачку» и обратно */
+        .mvbtn { font-family: 'Forum'; font-size: .95em; line-height: 1; width: 20px; height: 20px; padding: 0; margin-right: 6px; border: 1px solid rgba(124,58,237,.45); border-radius: 6px; background: #fff; color: #7c3aed; cursor: pointer; vertical-align: middle; }
+        .mvbtn:hover { background: #7c3aed; color: #fff; border-color: #7c3aed; }
         .muted { color: #94a3b8; }
         .warn { color: #b45309; }
         .method { margin-top: 10px; font-size: .95em; color: #544273; line-height: 1.55; }
@@ -949,6 +952,11 @@ const NORM={
 };
 let PTIPS=[];   // содержимое подсказок к ячейкам «цель» (индекс — в data-ti)
 let PR={mgr:'all',q:'',sort:'offer'};const PR_OPEN=new Set();
+// «Раскачка» — вручную добавленные товары (из таблицы «Отклонение более 20%…»); набор ключей хранится в localStorage
+let PR_MOVE=new Set();try{const r=JSON.parse(localStorage.getItem('ba_shewhart_rack')||'[]');if(Array.isArray(r))PR_MOVE=new Set(r);}catch(e){}
+const rackKey=it=>it.group?it.gkey:(it.b+':'+it.offer);
+const saveRack=()=>{try{localStorage.setItem('ba_shewhart_rack',JSON.stringify([...PR_MOVE]));}catch(e){}};
+function moveRack(key,dir){if(dir==='to')PR_MOVE.add(key);else PR_MOVE.delete(key);saveRack();if(PR_ARGS)renderProducts(...PR_ARGS);}
 try{const s=JSON.parse(localStorage.getItem('ba_shewhart_prod2')||'{}');if(s.mgr)PR.mgr=s.mgr;}catch(e){}
 let PR_ARGS=null;
 function setPr(k,v){PR[k]=v;try{localStorage.setItem('ba_shewhart_prod2',JSON.stringify({mgr:PR.mgr}));}catch(e){}if(k==='mgr')renderPlan(true);else if(PR_ARGS)renderProducts(...PR_ARGS);}
@@ -1121,7 +1129,9 @@ function renderProductsBody(ents,plans,k,ra,all){
   // подсветка по маржинальности цели: < 0 — ярко-розовая, 0…5% — бледно-розовая (решение владельца 29.10.2026)
   const tgCls=it=>{const v=it.r.pctT;return v==null?'':v<0?' tg-neg':v<5?' tg-low':'';};
   const lnk=it=>`<span class="rnp-link" title="Рука на пульсе${it.group?' группы':''}" onclick="openRnp(event,'${it.b}','${esc(it.offer)}')">${esc(it.offer)}</span>`;
-  const tr=(it,cls,label,isMember)=>`<tr class="${cls}${tgCls(it)}"${it.group?` onclick="togglePr('${it.gkey}')" style="cursor:pointer"`:''}><td>${label}${ent(it.b)}</td>`+
+  // кнопка ручного переноса строки между второй таблицей и «Раскачкой» (слева от артикула)
+  const moveBtn=(it,dir)=>`<button type="button" class="mvbtn" title="${dir==='to'?'Добавить в «Раскачку»':'Убрать из «Раскачки»'}" onclick="event.stopPropagation();moveRack('${esc(rackKey(it))}','${dir}')">${dir==='to'?'→':'←'}</button>`;
+  const tr=(it,cls,label,isMember,move)=>`<tr class="${cls}${tgCls(it)}"${it.group?` onclick="togglePr('${it.gkey}')" style="cursor:pointer"`:''}><td>${move?moveBtn(it,move):''}${label}${ent(it.b)}</td>`+
     (isAuto()?`<td class="muted" title="${esc(it.from||'')}">${it.from?esc(it.from.replace('с ','').replace(' (мало данных)','*')):''}</td>`:'')+
     `${tgCell(fR(it.r.revT),tipMed('Выручка · цель',fR(it.r.rev),it.p&&it.p.rev,it.c.rev))}<td>${fR(it.p&&it.p.rev)}</td>`+
     `${tgCell(fP(it.r.pctT),tipMed('Маржинальность · цель',fP(it.r.pct),it.p&&it.p.pct,it.c.pct))}${ed(it,'margin_pct',fP(it.p&&it.p.pct))}`+
@@ -1129,13 +1139,13 @@ function renderProductsBody(ents,plans,k,ra,all){
     `${tgCell(fQ(it.r.qtyT),tipMed('Заказы, шт · цель',fQ(it.r.qty),it.p&&it.p.qty,it.c.qty))}${ed(it,'plan_qty',fQ(it.p&&it.p.qty))}`+
     `${tgCell(fC(it.r.priceT),tipMed('Средняя цена · цель',fC(it.r.price),it.p&&it.p.price,it.c.price))}${ed(it,'price',fC(it.p&&it.p.price))}</tr>`;
   // одна таблица части списка: одинаковая шапка + строки + свой итог
-  const tbl=list=>{
+  const tbl=(list,move)=>{
     let rows='';
     list.forEach(it=>{
-      if(!it.group){rows+=tr(it,'',lnk(it));return;}
+      if(!it.group){rows+=tr(it,'',lnk(it),false,move);return;}
       const open=PR_OPEN.has(it.gkey)||!!q;
-      rows+=tr(it,'pr-group',`${open?'▾':'▸'} ${lnk(it)} <span class="muted">(${it.members.length} шт)</span>`);
-      if(open)it.members.forEach(m=>{rows+=tr(m,'pr-member',lnk(m),true);});
+      rows+=tr(it,'pr-group',`${open?'▾':'▸'} ${lnk(it)} <span class="muted">(${it.members.length} шт)</span>`,false,move);
+      if(open)it.members.forEach(m=>{rows+=tr(m,'pr-member',lnk(m),true,null);});
     });
     // итог — только число позиций; пустые ячейки держат колонки и разделители
     const total=`<tr class="pr-total"><td>Итого ${list.length} поз.</td>${isAuto()?'<td></td>':''}`+
@@ -1146,15 +1156,20 @@ function renderProductsBody(ents,plans,k,ra,all){
       <tr><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="sub">норматив</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th></tr>${rows}${total}</table>`;
   };
   // разбивка: первая часть — |план маржи − норматив| ÷ норматив ≤ 20%; вторая — больше 20% либо нет норматива/плана
+  // «Раскачка» — товары, вручную перенесённые из второй таблицы (в неё не входят)
   const diffOf=it=>{const n=normOf(it);if(n==null||n<=0||!it.p||it.p.mar==null)return null;return Math.abs(it.p.mar-n)/n;};
-  const partA=items.filter(it=>{const d=diffOf(it);return d!=null&&d<=0.2;});
-  const partB=items.filter(it=>{const d=diffOf(it);return d==null||d>0.2;});
+  const rack=items.filter(it=>PR_MOVE.has(rackKey(it)));
+  const rest=items.filter(it=>!PR_MOVE.has(rackKey(it)));
+  const partA=rest.filter(it=>{const d=diffOf(it);return d!=null&&d<=0.2;});
+  const partB=rest.filter(it=>{const d=diffOf(it);return d==null||d>0.2;});
   const body=document.getElementById('prBody');
   body.innerHTML=items.length?
     `<div class="pr-sub">В пределах ±20% от норматива <span class="muted">· ${partA.length} поз.</span></div>`+
-      (partA.length?`<div class="tbl-wrap pr-scroll">${tbl(partA)}</div>`:'<div class="empty">—</div>')+
-    `<div class="pr-sub">Отклонение более 20% либо нет норматива/плана <span class="muted">· ${partB.length} поз.</span></div>`+
-      (partB.length?`<div class="tbl-wrap pr-scroll">${tbl(partB)}</div>`:'<div class="empty">—</div>')
+      (partA.length?`<div class="tbl-wrap pr-scroll">${tbl(partA,null)}</div>`:'<div class="empty">—</div>')+
+    `<div class="pr-sub">Отклонение более 20% либо нет норматива/плана <span class="muted">· ${partB.length} поз. · кнопка → у артикула переносит в «Раскачку»</span></div>`+
+      (partB.length?`<div class="tbl-wrap pr-scroll">${tbl(partB,'to')}</div>`:'<div class="empty">—</div>')+
+    `<div class="pr-sub">Раскачка <span class="muted">· ${rack.length} поз. · кнопка ← у артикула возвращает во вторую таблицу</span></div>`+
+      (rack.length?`<div class="tbl-wrap pr-scroll">${tbl(rack,'from')}</div>`:'<div class="empty">Пока пусто — добавьте товары из второй таблицы кнопкой →</div>')
     :'<div class="empty">Нет товаров по фильтру</div>';
   bindPrTip();
 }
