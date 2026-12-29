@@ -142,6 +142,8 @@
         .pr-tbl td.tip:hover { background: rgba(124,58,237,.08); }
         .pr-sub { font-weight: 400; color: #1C0D2E; font-size: 1.02em; margin: 14px 0 2px; }
         .pr-sub .muted { font-size: .82em; }
+        /* каждая из двух таблиц «По товарам» прокручивается автономно */
+        .pr-scroll { max-height: min(520px, 46vh); }
         .muted { color: #94a3b8; }
         .warn { color: #b45309; }
         .method { margin-top: 10px; font-size: .95em; color: #544273; line-height: 1.55; }
@@ -1091,7 +1093,7 @@ function renderProductsBody(ents,plans,k,ra,all){
   const card=document.getElementById('prodCard');if(!card)return;
   if(!card.dataset.ready){
     card.innerHTML=`<h3 class="pr-title">По товарам <span class="muted" id="prHint"></span></h3>
-      <div class="tbl-wrap" id="prBody" style="max-height:640px"></div>`;
+      <div id="prBody"></div>`;
     card.dataset.ready='1';
   }
   document.getElementById('prHint').innerHTML=planEditable()?`· <span class="ed-mark">✎</span> ячейки плана правятся и сразу сохраняются в план ${monthName(PLAN_MK)} · суммы — тыс ₽ · наведение на «цель» — медиана и отклонение`
@@ -1156,9 +1158,9 @@ function renderProductsBody(ents,plans,k,ra,all){
   const body=document.getElementById('prBody');
   body.innerHTML=items.length?
     `<div class="pr-sub">В пределах ±20% от норматива <span class="muted">· ${partA.length} поз.</span></div>`+
-      (partA.length?tbl(partA):'<div class="empty">—</div>')+
+      (partA.length?`<div class="tbl-wrap pr-scroll">${tbl(partA)}</div>`:'<div class="empty">—</div>')+
     `<div class="pr-sub">Отклонение более 20% либо нет норматива/плана <span class="muted">· ${partB.length} поз.</span></div>`+
-      (partB.length?tbl(partB):'<div class="empty">—</div>')
+      (partB.length?`<div class="tbl-wrap pr-scroll">${tbl(partB)}</div>`:'<div class="empty">—</div>')
     :'<div class="empty">Нет товаров по фильтру</div>';
   bindPrTip();
 }
