@@ -465,6 +465,48 @@
             .legend-bottom { flex-direction: column; gap: 8px; }
         }
     </style>
+<style>
+ /* === Дашборд сотрудников на стартовом экране (черновик, 29.12.2026) === */
+ #dashCard{padding:18px 20px}
+ #dashCard .d-banner{background:rgba(255,255,255,.16);border:1px dashed rgba(255,255,255,.5);border-radius:12px;padding:10px 14px;color:#fff;font-size:.95em;margin-bottom:12px}
+ #dashCard .d-meta{color:rgba(255,255,255,.9);font-size:.9em;margin-bottom:12px}
+ #dashCard .d-err{background:rgba(227,61,120,.35);color:#fff;padding:10px 14px;border-radius:10px;margin-bottom:12px}
+ #dashCard .d-cards{display:flex;flex-direction:column;gap:16px}
+ #dashCard .d-mgr{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:16px;padding:16px 18px}
+ #dashCard .d-mgr-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+ #dashCard .d-ava{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:1.2em;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.5)}
+ #dashCard .d-mgr-name{font-size:1.4em;color:#fff}
+ #dashCard .d-mgr-sub{font-size:.85em;color:rgba(255,255,255,.8)}
+ #dashCard .d-grid{display:grid;grid-template-columns:250px 1fr 1.4fr;gap:14px;align-items:stretch}
+ @media (max-width:1250px){#dashCard .d-grid{grid-template-columns:1fr 1fr}}
+ @media (max-width:760px){#dashCard .d-grid{grid-template-columns:1fr}}
+ #dashCard .d-panel{background:rgba(255,255,255,.92);border-radius:14px;padding:12px 14px;color:#1C0D2E;display:flex;flex-direction:column;gap:6px}
+ #dashCard .d-ptitle{font-size:.82em;color:#544273;letter-spacing:.5px;text-transform:uppercase}
+ #dashCard .d-speedo{display:flex;flex-direction:column;align-items:center;gap:2px}
+ #dashCard .d-speedo svg{width:104px;height:66px}
+ #dashCard .d-sval{font-size:1.6em;line-height:1}
+ #dashCard .d-ssub{font-size:.72em;color:#544273}
+ #dashCard .d-hypo-row{display:flex;gap:8px}
+ #dashCard .d-hypo{flex:1;border-radius:12px;padding:8px 10px;text-align:center;border:1px solid rgba(28,13,46,.08)}
+ #dashCard .d-hypo b{font-size:1.4em;display:block}
+ #dashCard .d-hypo span{font-size:.72em;color:#544273}
+ #dashCard .d-a{background:rgba(148,163,184,.18)}
+ #dashCard .d-s{background:rgba(22,163,74,.15)}
+ #dashCard .d-f{background:rgba(227,61,120,.14)}
+ #dashCard .d-bar{height:10px;border-radius:6px;background:rgba(28,13,46,.1);overflow:hidden;margin-top:8px}
+ #dashCard .d-fill{height:100%;background:linear-gradient(90deg,#16a34a,#4ade80)}
+ #dashCard .d-bartext{font-size:.78em;color:#544273;margin-top:4px}
+ #dashCard .d-kpi{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:baseline}
+ #dashCard .d-kpi .l{font-size:.84em;color:#544273}
+ #dashCard .d-kpi .v{font-size:1.02em;font-weight:bold;text-align:right}
+ #dashCard .d-kpi .v.big{font-size:1.35em}
+ #dashCard .d-sep{height:1px;background:rgba(28,13,46,.12);margin:6px 0}
+ #dashCard .g{color:#16a34a}
+ #dashCard .r{color:#E33D78}
+ #dashCard .n{color:#1C0D2E}
+ #dashCard details.d-how{margin-top:6px;font-size:.8em;color:#544273}
+ #dashCard details.d-how summary{cursor:pointer}
+</style>
 </head>
 <body>
     <div class="container">
@@ -569,6 +611,14 @@
 
                 <!-- стартовый экран: страница в меню не выбрана — только логотип -->
                 <div class="glass-card home-logo-card hide" id="homeLogo"><img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art"></div>
+
+                <!-- ДАШБОРД СОТРУДНИКОВ (черновик, 29.12.2026) — показывается на стартовом экране -->
+                <div class="glass-card hide" id="dashCard">
+                    <div class="d-banner">🚧 <b>Черновик.</b> Дашборд сотрудников: спидометры и качество гипотез — как на странице «Реализация плана», ниже — динамическая мотивация (оклад + премия от % выполнения плана и % позиций). Цифры предварительные, формулу уточняем.</div>
+                    <div class="d-meta" id="dashMeta">загрузка…</div>
+                    <div class="d-err hide" id="dashErr"></div>
+                    <div class="d-cards" id="dashCards"></div>
+                </div>
 
                 <!-- КАРТОЧКА ДАННЫХ -->
                 <div class="glass-card hide" id="finCard">
@@ -2599,12 +2649,14 @@ async function go(){
   if(!await BA_AUTH.login(SUPABASE_URL,HD)){document.getElementById('login').classList.remove('hide');document.getElementById('pwd').value='';return;}
   document.getElementById('login').classList.add('hide');
   document.getElementById('app').classList.remove('hide');
-  document.getElementById('homeLogo').classList.remove('hide');
+  document.getElementById('dashCard').classList.remove('hide');
+  if(window.BA_DASH)BA_DASH.load();
 }
 // карточка отчётов готовится при первом выборе пункта меню; график месяца рисуется при первом открытии «Финансовой динамики»
 let FIN_INIT=false,FIN_DRAWN=false;
 function showFin(){
   document.getElementById('homeLogo').classList.add('hide');
+  document.getElementById('dashCard').classList.add('hide');
   document.getElementById('finCard').classList.remove('hide');
   if(FIN_INIT)return;FIN_INIT=true;
   applyAnnotations();
@@ -2615,6 +2667,139 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.querySelectorAll('[data-shop]').forEach(el=>{el.hidden=!el.dataset.shop.split(' ').includes(SHOP);});
   document.querySelectorAll('.menu-item[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===HOME_TAB));
   document.title=document.title.replace(/( — .*)?$/,' — '+SHOPS[SHOP].label); if(BA_AUTH.has(SUPABASE_URL))go(); else document.getElementById('login').classList.remove('hide'); });
+</script>
+<script>
+/* ===== Дашборд сотрудников на стартовом экране главной (черновик, 29.12.2026) =====
+   Спидометры и качество гипотез — как в plan.html; мотивация — по файлу «Мотивация_продаж2»:
+   KPI 1 = % выполнения плана по марже (CF) → ставка (ступенчато-линейная таблица);
+   KPI 2 = % зачтённых позиций плана → поправка (±0,2 п.п.);
+   ставка = max(0, KPI1 + KPI2); премия = max(0, факт маржи) × ставка; ЗП = оклад + премия.
+   Использует общие для главной: SUPABASE_URL, HD, matrixOf, SHOP, ENTITIES, ENT. */
+(function(){
+const OKLAD=120000, CUR_RATE=0.01;   // оклад и текущая ставка премии — из «Мотивация_продаж2» (C32, C33)
+// A8:E26 — ставка KPI 1 от % выполнения плана (≤0,6 → 0,5%; ≥1,5 → 1,5%)
+const RATE_TBL=[[0.60,0.005],[0.65,0.0055],[0.70,0.006],[0.75,0.0065],[0.80,0.0075],[0.85,0.008],[0.90,0.0085],[0.95,0.0095],[1.00,0.011],[1.05,0.012],[1.10,0.013],[1.15,0.014],[1.20,0.015],[1.25,0.015],[1.30,0.015],[1.35,0.015],[1.40,0.015],[1.45,0.015],[1.50,0.015]];
+function rateKpi1(x){if(x<=RATE_TBL[0][0])return RATE_TBL[0][1];const last=RATE_TBL[RATE_TBL.length-1];if(x>=last[0])return last[1];
+  for(let i=0;i<RATE_TBL.length-1;i++){const a=RATE_TBL[i],b=RATE_TBL[i+1];if(x<b[0]){const t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t;}}return last[1];}
+function kpi2adj(d){if(d<0.6)return -0.002;if(d<0.7)return -0.001;if(d<0.8)return 0;if(d<0.9)return 0.001;return 0.002;}
+const pad=n=>String(n).padStart(2,'0');
+const liso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pW=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+const addD=(s,n)=>{const d=pW(s);d.setDate(d.getDate()+n);return liso(d);};
+const isWe=s=>{const w=pW(s).getDay();return w===0||w===6;};
+const ddm=s=>s.slice(8,10)+'.'+s.slice(5,7);
+const fN=n=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:0});
+const fP=n=>(n*100).toLocaleString('ru-RU',{maximumFractionDigits:2})+'%';
+function isoWs(y,m){const out=[];let d=new Date(y,m,1);d.setDate(d.getDate()-((d.getDay()+6)%7));for(let i=0;i<6;i++){const t=new Date(d);t.setDate(t.getDate()+3);if(t.getFullYear()===y&&t.getMonth()===m)out.push(new Date(d));d.setDate(d.getDate()+7);}return out;}
+function effRng(a,b){if(a>b)return 0;let B=0,W=0,d=pW(a);const e=pW(b);while(d<=e){const w=d.getDay();if(w===0||w===6)W++;else B++;d.setDate(d.getDate()+1);}return B+0.7*W;}
+function monOfWeek(iso){const d=pW(iso),mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const t=new Date(mon);t.setDate(mon.getDate()+3);return t.getFullYear()+'-'+pad(t.getMonth()+1);}
+async function pq(q){let out=[],off=0;while(true){const r=await fetch(SUPABASE_URL+'/rest/v1/'+q+`&limit=1000&offset=${off}`,{headers:HD});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();out=out.concat(j);if(j.length<1000)return out;off+=1000;}}
+const st={ROWS:[],PLAN:{},PROTO:{},KAPPA:{k:1,n:0},SMTD:new Map(),SYEST:new Map(),CF:new Map(),MONTH:'',YISO:'',PS:'',PE:'',EFF:0};
+
+async function loadKappa(){const [y,m]=st.MONTH.split('-').map(Number);const t=new Date();t.setHours(0,0,0,0);
+  const yISO=liso(new Date(t.getFullYear(),t.getMonth(),t.getDate()-1)),mEnd=liso(new Date(y,m,0));
+  let sun=pW(mEnd<yISO?mEnd:yISO);while(sun.getDay()!==0)sun.setDate(sun.getDate()-1);
+  const sunISO=liso(sun),keys=[3,2,1,0].map(i=>addD(sunISO,-6-7*i));
+  try{const gmv={},rev={};
+    (await pq(`sales_plan_weeks?week=in.(${keys.map(k=>`"${k}"`).join(',')})&metric=eq.revn&fact=not.is.null&select=week,fact&order=id`)).forEach(r=>{gmv[r.week]=(gmv[r.week]||0)+Number(r.fact||0);});
+    (await pq(`product_sales?sale_date=gte.${keys[0]}&sale_date=lte.${sunISO}&select=sale_date,revenue&order=id`)).forEach(x=>{const d=pW(x.sale_date);d.setDate(d.getDate()-((d.getDay()+6)%7));const k=liso(d);rev[k]=(rev[k]||0)+Number(x.revenue||0);});
+    const ok=keys.filter(k=>gmv[k]>0&&rev[k]>0);
+    st.KAPPA=ok.length?{k:ok.reduce((a,k)=>a+gmv[k],0)/ok.reduce((a,k)=>a+rev[k],0),n:ok.length}:{k:1,n:0};
+  }catch(e){console.warn('κ:',e.message);st.KAPPA={k:1,n:0};}}
+
+async function loadProto(){const [y,m]=st.MONTH.split('-').map(Number);const ws=isoWs(y,m-1).map(liso);
+  const wFrom=ws[0]||st.PS;const e=new Date(ws[ws.length-1]||pW(st.PE));e.setDate(e.getDate()+6);const wTo=liso(e);
+  st.PROTO={};
+  try{let rows=await (await fetch(SUPABASE_URL+`/rest/v1/product_protocol?month=eq.${st.MONTH}&deadline=is.null&select=*&order=created_at.asc`,{headers:HD})).json();
+    const rX=await fetch(SUPABASE_URL+`/rest/v1/product_protocol?parent_id=is.null&deadline=gte.${wFrom}&deadline=lte.${wTo}&select=*&order=created_at.asc`,{headers:HD});
+    if(rX.ok){const seen=new Set(rows.map(r=>r.id));rows=rows.concat((await rX.json()).filter(r=>!seen.has(r.id)&&monOfWeek(r.deadline)===st.MONTH));}
+    rows.forEach(x=>{(st.PROTO[x.product_id]=st.PROTO[x.product_id]||[]).push(x);});
+  }catch(e){console.warn('гипотезы:',e.message);}}
+
+function verdict(it){const base=it.baseline_ctx?JSON.parse(it.baseline_ctx):null;
+  if(!base||!('orders' in base)){if(it.fact_dev==null)return null;const B=Number(it.baseline_dev||0),T=Number(it.target_dev||0),F=Number(it.fact_dev||0);if(B===T)return F>=B?'success':'fail';const pr=(F-B)/(T-B),tol=Math.abs(T-B)*0.1;if(pr>=1||Math.abs(F-T)<=tol)return 'success';return pr>0?'partial':'fail';}
+  if(it.fact_ctx==null)return null;const fact=JSON.parse(it.fact_ctx),mm=it.metric||'orders';
+  const B=(mm==='orders')?base.orders:base.pct,F=(mm==='orders')?fact.orders:fact.pct,T=(mm==='orders')?Number(it.target_orders):Number(it.target_pct);
+  if(B==null||F==null||T==null||isNaN(T))return null;if(Math.abs(T-B)<0.01)return F>=B?'success':'fail';
+  const pr=(F-B)/(T-B),tol=Math.abs(T-B)*0.1;if(pr>=1||Math.abs(F-T)<=tol)return 'success';return pr>0?'partial':'fail';}
+
+async function load(){const err=document.getElementById('dashErr');err.classList.add('hide');err.textContent='';
+  if(SHOP!=='ozon-ip'&&SHOP!=='ozon-ooo'){document.getElementById('dashCards').innerHTML='<div style="color:#fff">Дашборд сотрудников считается по Ozon. Для этой площадки данных нет.</div>';document.getElementById('dashMeta').textContent='';return;}
+  document.getElementById('dashMeta').textContent='загрузка…';
+  for(let a=1;a<=3;a++){try{
+    const now=new Date();now.setHours(0,0,0,0);const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));const thu=new Date(mon);thu.setDate(mon.getDate()+3);
+    st.MONTH=thu.getFullYear()+'-'+pad(thu.getMonth()+1);const [y,m]=st.MONTH.split('-').map(Number);
+    st.PS=liso(new Date(y,m-1,1));st.PE=liso(new Date(y,m,0));st.YISO=addD(liso(new Date()),-1);st.EFF=effRng(st.PS,st.PE);
+    const rp=await fetch(SUPABASE_URL+'/rest/v1/products?select=product_id,offer_id,name,price,archived&order=name.asc&limit=1000',{headers:HD});
+    if(!rp.ok)throw new Error('products HTTP '+rp.status);
+    st.ROWS=(await rp.json()).filter(x=>!x.archived);
+    const planRows=await pq(`sales_plan?month=eq.${st.MONTH}&select=product_id,price,plan_qty,margin_pct`);
+    st.PLAN={};planRows.forEach(x=>{st.PLAN[x.product_id]={price:Number(x.price||0),plan_qty:Number(x.plan_qty||0),margin_pct:Number(x.margin_pct||0)};});
+    st.SMTD.clear();st.SYEST.clear();
+    (await pq(`product_sales?sale_date=gte.${st.PS}&sale_date=lte.${st.YISO}&select=offer_id,sale_date,qty,revenue&order=id`)).forEach(x=>{
+      const r=st.SMTD.get(x.offer_id)||{qty:0,rev:0};r.qty+=Number(x.qty||0);r.rev+=Number(x.revenue||0);st.SMTD.set(x.offer_id,r);
+      if(x.sale_date===st.YISO)st.SYEST.set(x.offer_id,(st.SYEST.get(x.offer_id)||0)+Number(x.qty||0));});
+    st.CF.clear();
+    (await pq(`cf_daily?day=gte.${st.PS}&day=lte.${st.YISO}&select=product_id,mar&order=product_id.asc,day.asc`)).forEach(x=>{st.CF.set(x.product_id,(st.CF.get(x.product_id)||0)+Number(x.mar||0));});
+    await Promise.all([loadKappa(),loadProto()]);
+    render();
+    const planCnt=st.ROWS.filter(r=>((st.PLAN[r.product_id]||{}).plan_qty||0)>0).length;
+    document.getElementById('dashMeta').textContent=`Период: ${st.MONTH} • позиций: ${st.ROWS.length} • в плане: ${planCnt} • данных по ${ddm(st.YISO)} • обновлено: ${new Date().toLocaleString('ru-RU')}`;
+    return;
+  }catch(e){if(a<3){await new Promise(r=>setTimeout(r,700*a));continue;}err.textContent='Ошибка загрузки: '+e.message;err.classList.remove('hide');}}}
+
+function collect(list){const yWe=isWe(st.YISO),k=yWe?0.7:1;let fM=0,pM=0,fR=0,pR=0,planCnt=0,counted=0;
+  const execEnd=st.YISO<st.PE?st.YISO:st.PE;const share=st.EFF>0?effRng(st.PS,execEnd)/st.EFF:0;
+  list.forEach(p=>{const pl=st.PLAN[p.product_id];if(!pl||!(pl.plan_qty>0))return;const price=pl.price||0;
+    const rp=st.EFF>0?pl.plan_qty/st.EFF:0,exp=rp*k,yq=st.SYEST.get(p.offer_id)||0;
+    fM+=Math.min(yq,exp);pM+=exp;fR+=yq*price;pR+=exp*price;planCnt++;
+    const mtd=st.SMTD.get(p.offer_id)||{qty:0};if(share>0&&mtd.qty>=pl.plan_qty*share)counted++;});
+  let act=0,suc=0,fail=0;const pids=new Set(list.map(p=>p.product_id));
+  Object.keys(st.PROTO).forEach(pid=>{if(!pids.has(+pid))return;(st.PROTO[pid]||[]).filter(it=>!it.parent_id&&(it.deadline?monOfWeek(it.deadline)===st.MONTH:it.month===st.MONTH)).forEach(it=>{if(it.fact_dev==null)act++;else{const v=verdict(it);if(v==='success'||v==='partial')suc++;if(v==='fail')fail++;}});});
+  let pm=0,fm=0;list.forEach(p=>{const pl=st.PLAN[p.product_id];if(!pl||!(pl.plan_qty>0))return;pm+=pl.plan_qty*pl.price*pl.margin_pct/100*st.KAPPA.k;fm+=st.CF.get(p.product_id)||0;});
+  return {oF:fM,oP:pM,rF:fR,rP:pR,planMar:pm,factMar:fm,planCnt,counted,kpi1:pm>0?fm/pm:null,kpi2:planCnt>0?counted/planCnt:null,act,suc,fail};}
+
+function sArc(a0,a1){const cx=40,cy=45,r=30,rad=a=>a*Math.PI/180;const x0=cx+r*Math.sin(rad(a0)),y0=cy-r*Math.cos(rad(a0)),x1=cx+r*Math.sin(rad(a1)),y1=cy-r*Math.cos(rad(a1));return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;}
+function sColor(p){const z=[[40,227,61,120],[70,217,119,6],[85,245,158,11],[92,22,163,74],[100,74,222,128]];p=Math.max(40,Math.min(p,100));for(let i=0;i<z.length-1;i++){const a=z[i],b=z[i+1];if(p<=b[0]){const t=(p-a[0])/(b[0]-a[0]);return `rgb(${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)},${Math.round(a[3]+(b[3]-a[3])*t)})`;}}const l=z[z.length-1];return `rgb(${l[1]},${l[2]},${l[3]})`;}
+function sHtml(pct,label,F,P,unit){if(pct==null)return `<div class="d-speedo"><div class="d-ptitle">${label}</div><svg></svg><div class="d-sval">—</div><div class="d-ssub">нет плана</div></div>`;
+  const p=Math.round(pct),col=sColor(pct),em=pct>=95?'🚀':(pct>=90?'🔥':(pct>=80?'🙂':(pct>=60?'😐':'💩'))),ang=-90+Math.min(pct,100)/100*180;
+  const zo=[[-90,18,'#E33D78'],[18,54,'#d97706'],[54,72,'#f59e0b'],[72,81,'#16a34a'],[81,90,'#4ade80']];
+  return `<div class="d-speedo"><div class="d-ptitle">${label}</div><svg viewBox="0 0 80 50"><path d="${sArc(-90,90)}" fill="none" stroke="#e2e8f0" stroke-width="8" stroke-linecap="round"/>${zo.map(z=>`<path d="${sArc(z[0],z[1])}" fill="none" stroke="${z[2]}" stroke-width="8" opacity="0.35"/>`).join('')}<g transform="rotate(${ang} 40 45)"><path d="M 38.3 47 L 40 16.5 L 41.7 47 Z" fill="${col}"/><text x="40" y="13" text-anchor="middle" font-size="9" transform="rotate(${-ang} 40 13)">${em}</text></g><circle cx="40" cy="45" r="3" fill="${col}"/></svg><div class="d-sval" style="color:${col}">${p}%</div><div class="d-ssub">${fN(Math.round(F))} / ${fN(Math.round(P))} ${unit}</div></div>`;}
+
+function card(name,ava,s,isTotal){const ht=s.suc+s.fail;
+  const oPct=s.oP>0?s.oF/s.oP*100:null,rPct=s.rP>0?s.rF/s.rP*100:null;
+  const speed=`<div class="d-panel"><div class="d-ptitle">Спидометры (вчера / план)</div><div style="display:flex;gap:4px">${sHtml(oPct,'Заказы, шт',s.oF,s.oP,'шт')}${sHtml(rPct,'Выручка, ₽',s.rF,s.rP,'₽')}</div></div>`;
+  const sc=`<div class="d-panel"><div class="d-ptitle">🎯 Качество гипотез</div><div class="d-hypo-row">
+    <div class="d-hypo d-a"><b>${s.act}</b><span>Активных</span></div>
+    <div class="d-hypo d-s"><b>${s.suc}</b><span>Успешных</span></div>
+    <div class="d-hypo d-f"><b>${s.fail}</b><span>Неудачных</span></div></div>
+    ${ht>0?`<div class="d-bar"><div class="d-fill" style="width:${Math.round(s.suc/ht*100)}%"></div></div><div class="d-bartext">Успешность: <b>${Math.round(s.suc/ht*100)}%</b> (${s.suc} из ${ht})</div>`:`<div class="d-bartext">Пока нет зафиксированных гипотез за период</div>`}</div>`;
+  const r1=s.kpi1!=null?rateKpi1(s.kpi1):null,adj=s.kpi2!=null?kpi2adj(s.kpi2):null,rate=(r1!=null&&adj!=null)?Math.max(0,r1+adj):null;
+  const prem=rate!=null?Math.max(0,s.factMar)*rate:null,sal=prem!=null?OKLAD+prem:null,salNow=OKLAD+Math.max(0,s.factMar)*CUR_RATE,diff=sal!=null?sal-salNow:null;
+  const cls=v=>v>0.5?'g':(v<-0.5?'r':'n'),sgn=v=>v>0?'+':'';
+  const mot=`<div class="d-panel"><div class="d-ptitle">💰 Мотивация (расчёт)</div><div class="d-kpi">
+    <div class="l">KPI 1 · план (маржа CF)</div><div class="v">${s.kpi1!=null?fP(s.kpi1):'—'}</div>
+    <div class="l">→ ставка KPI 1</div><div class="v">${r1!=null?fP(r1):'—'}</div>
+    <div class="l">KPI 2 · позиции плана</div><div class="v">${s.kpi2!=null?fP(s.kpi2):'—'}</div>
+    <div class="l">→ поправка KPI 2</div><div class="v">${adj!=null?(adj>=0?'+':'')+(adj*100).toFixed(1)+'%':'—'}</div></div>
+    <div class="d-sep"></div><div class="d-kpi">
+    <div class="l">Итоговая ставка премии</div><div class="v big">${rate!=null?fP(rate):'—'}</div>
+    <div class="l">Факт маржи (CF), ₽</div><div class="v">${fN(s.factMar)}</div>
+    <div class="l">Премия, ₽</div><div class="v">${prem!=null?fN(prem):'—'}</div>
+    <div class="l">Оклад, ₽</div><div class="v">${fN(OKLAD)}</div></div>
+    <div class="d-sep"></div><div class="d-kpi">
+    <div class="l"><b>ЗП к выплате, ₽</b></div><div class="v big g">${sal!=null?fN(sal):'—'}</div>
+    <div class="l">по текущей схеме (${(CUR_RATE*100).toFixed(1)}%), ₽</div><div class="v">${fN(salNow)}</div>
+    <div class="l">Разница, ₽</div><div class="v ${cls(diff)}">${diff!=null?sgn(diff)+fN(diff):'—'}</div>
+    <div class="l">План маржи (CF), ₽</div><div class="v">${fN(s.planMar)}</div></div>
+    <details class="d-how"><summary>Как считается</summary>Ставка = KPI 1 (от % выполнения плана по марже) + поправка KPI 2 (от доли зачтённых позиций, шаг ±0,2 п.п.). Премия = факт маржи × ставка. ЗП = оклад ${fN(OKLAD)} ₽ + премия. Ниже плана ставка падает, выше — растёт (см. «Мотивация_продаж2»).</details></div>`;
+  return `<div class="d-mgr"><div class="d-mgr-head"><div class="d-ava">${ava}</div><div><div class="d-mgr-name">${name}</div><div class="d-mgr-sub">${s.planCnt} позиц. в плане • ${isTotal?'компания целиком':'менеджер'}</div></div></div><div class="d-grid">${speed}${sc}${mot}</div></div>`;}
+
+function render(){const m1=st.ROWS.filter(r=>matrixOf(r.offer_id)==='m1'),m2=st.ROWS.filter(r=>matrixOf(r.offer_id)==='m2');
+  document.getElementById('dashCards').innerHTML=card('Илья','🧑‍💼',collect(m1),false)+card('Ольга','👩‍💼',collect(m2),false)+card('Итого','🏢',collect(st.ROWS),true);}
+
+window.BA_DASH={load};
+})();
 </script>
 </body>
 </html>
