@@ -506,6 +506,17 @@
  #dashCard .n{color:#1C0D2E}
  #dashCard details.d-how{margin-top:6px;font-size:.8em;color:#544273}
  #dashCard details.d-how summary{cursor:pointer}
+ #dashCard .d-banner .lock{float:right;margin-left:10px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:8px;padding:2px 10px;cursor:pointer;font-family:'Forum',serif;font-size:.95em}
+ /* пароль-гейт дашборда (черновик — доступ только у владельца) */
+ #dashGate{padding:30px 28px;max-width:460px;margin:40px auto;text-align:center}
+ #dashGate .g-logo{width:64px;margin-bottom:10px}
+ #dashGate .g-title{font-size:1.6em;color:#fff;margin-bottom:6px}
+ #dashGate .g-sub{color:rgba(255,255,255,.85);font-size:.95em;margin-bottom:18px}
+ #dashGate .g-input{width:100%;padding:14px 16px;border:2px solid rgba(255,255,255,.5);border-radius:10px;font-size:1em;font-family:'Forum',serif;background:rgba(255,255,255,.92);margin-bottom:12px;box-sizing:border-box}
+ #dashGate .g-input:focus{outline:none;border-color:#E33D78}
+ #dashGate .g-btn{width:100%;padding:14px;background:linear-gradient(135deg,#78A6C7,#E33D78);color:#fff;border:none;border-radius:10px;font-size:1.05em;font-family:'Forum',serif;cursor:pointer;transition:all .3s}
+ #dashGate .g-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(227,61,120,.4)}
+ #dashGate .g-err{display:none;color:#fff;background:rgba(227,61,120,.55);border-radius:8px;padding:8px;margin-top:12px;font-size:.9em}
 </style>
 </head>
 <body>
@@ -612,9 +623,19 @@
                 <!-- стартовый экран: страница в меню не выбрана — только логотип -->
                 <div class="glass-card home-logo-card hide" id="homeLogo"><img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art"></div>
 
-                <!-- ДАШБОРД СОТРУДНИКОВ (черновик, 29.12.2026) — показывается на стартовом экране -->
+                <!-- ПАРОЛЬ-ГЕЙТ ДАШБОРДА (черновик — видит только владелец) -->
+                <div class="glass-card hide" id="dashGate">
+                    <img src="https://i.ibb.co/ZzbPQmQt/IMG-8031.png" alt="Beauty Art" class="g-logo">
+                    <div class="g-title">Дашборд сотрудников</div>
+                    <div class="g-sub">Черновик. Доступ только у владельца — введите пароль.</div>
+                    <input type="password" id="dashPwd" class="g-input" placeholder="Пароль" autocomplete="off" onkeypress="if(event.key==='Enter')BA_DASH.check()">
+                    <button class="g-btn" onclick="BA_DASH.check()">Открыть</button>
+                    <div class="g-err" id="dashGateErr">Неверный пароль</div>
+                </div>
+
+                <!-- ДАШБОРД СОТРУДНИКОВ (черновик, 29.12.2026) — показывается на стартовом экране после пароля -->
                 <div class="glass-card hide" id="dashCard">
-                    <div class="d-banner">🚧 <b>Черновик.</b> Дашборд сотрудников: спидометры и качество гипотез — как на странице «Реализация плана», ниже — динамическая мотивация (оклад + премия от % выполнения плана и % позиций). Цифры предварительные, формулу уточняем.</div>
+                    <div class="d-banner"><button class="lock" onclick="BA_DASH.lock()" title="Закрыть дашборд (пароль спросят снова)">🔒</button>🚧 <b>Черновик.</b> Дашборд сотрудников: спидометры и качество гипотез — как на странице «Реализация плана», ниже — динамическая мотивация (оклад + премия от % выполнения плана и % позиций). Цифры предварительные, формулу уточняем.</div>
                     <div class="d-meta" id="dashMeta">загрузка…</div>
                     <div class="d-err hide" id="dashErr"></div>
                     <div class="d-cards" id="dashCards"></div>
@@ -2649,13 +2670,13 @@ async function go(){
   if(!await BA_AUTH.login(SUPABASE_URL,HD)){document.getElementById('login').classList.remove('hide');document.getElementById('pwd').value='';return;}
   document.getElementById('login').classList.add('hide');
   document.getElementById('app').classList.remove('hide');
-  document.getElementById('dashCard').classList.remove('hide');
-  if(window.BA_DASH)BA_DASH.load();
+  if(window.BA_DASH)BA_DASH.showStart();
 }
 // карточка отчётов готовится при первом выборе пункта меню; график месяца рисуется при первом открытии «Финансовой динамики»
 let FIN_INIT=false,FIN_DRAWN=false;
 function showFin(){
   document.getElementById('homeLogo').classList.add('hide');
+  document.getElementById('dashGate').classList.add('hide');
   document.getElementById('dashCard').classList.add('hide');
   document.getElementById('finCard').classList.remove('hide');
   if(FIN_INIT)return;FIN_INIT=true;
@@ -2798,7 +2819,20 @@ function card(name,ava,s,isTotal){const ht=s.suc+s.fail;
 function render(){const m1=st.ROWS.filter(r=>matrixOf(r.offer_id)==='m1'),m2=st.ROWS.filter(r=>matrixOf(r.offer_id)==='m2');
   document.getElementById('dashCards').innerHTML=card('Илья','🧑‍💼',collect(m1),false)+card('Ольга','👩‍💼',collect(m2),false)+card('Итого','🏢',collect(st.ROWS),true);}
 
-window.BA_DASH={load};
+/* Пароль-гейт дашборда: хэш SHA-256 (не открытый текст), помним на этом браузере до «🔒». */
+const GATE_KEY='ba_dash_ok';
+const GATE_HASH='b116c8189a95a9c6d30e4f1ce1454f9e4c40653d06ad383129c43e95f0b53729'; // sha-256 чернового пароля
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function unlocked(){try{return localStorage.getItem(GATE_KEY)==='1';}catch(e){return false;}}
+function showStart(){const gate=document.getElementById('dashGate'),dash=document.getElementById('dashCard');
+  if(unlocked()){gate.classList.add('hide');dash.classList.remove('hide');load();}
+  else{dash.classList.add('hide');gate.classList.remove('hide');const p=document.getElementById('dashPwd');if(p)p.value='';}}
+async function check(){const v=(document.getElementById('dashPwd')||{}).value||'';const err=document.getElementById('dashGateErr');
+  if(await sha(v)===GATE_HASH){try{localStorage.setItem(GATE_KEY,'1');}catch(e){}if(err)err.style.display='none';showStart();}
+  else{if(err)err.style.display='block';const p=document.getElementById('dashPwd');if(p)p.value='';}}
+function lock(){try{localStorage.removeItem(GATE_KEY);}catch(e){}showStart();}
+
+window.BA_DASH={load,showStart,check,lock};
 })();
 </script>
 </body>
