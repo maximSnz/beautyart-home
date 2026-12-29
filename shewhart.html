@@ -1131,11 +1131,14 @@ function renderProductsBody(ents,plans,k,ra,all){
   const lnk=it=>`<span class="rnp-link" title="Рука на пульсе${it.group?' группы':''}" onclick="openRnp(event,'${it.b}','${esc(it.offer)}')">${esc(it.offer)}</span>`;
   // кнопка ручного переноса строки между второй таблицей и «Раскачкой» (слева от артикула)
   const moveBtn=(it,dir)=>`<button type="button" class="mvbtn" title="${dir==='to'?'Добавить в «Раскачку»':'Убрать из «Раскачки»'}" onclick="event.stopPropagation();moveRack('${esc(rackKey(it))}','${dir}')">${dir==='to'?'→':'←'}</button>`;
+  // отклонение плана от норматива (тыс ₽): зелёный — план ≥ норматива, красный — ниже
+  const devCell=(it,isMember)=>{const n=normOf(it);if(isMember||n==null||!it.p||it.p.mar==null)return '<td class="num"><span class="muted">—</span></td>';
+    const d=it.p.mar-n;return `<td class="num ${d>=0?'pl-ok':'pl-bad'}" title="план ${d>=0?'выше':'ниже'} норматива на ${fR(Math.abs(d))} тыс ₽">${d>0?'+':''}${fR(d)}</td>`;};
   const tr=(it,cls,label,isMember,move)=>`<tr class="${cls}${tgCls(it)}"${it.group?` onclick="togglePr('${it.gkey}')" style="cursor:pointer"`:''}><td>${move?moveBtn(it,move):''}${label}${ent(it.b)}</td>`+
     (isAuto()?`<td class="muted" title="${esc(it.from||'')}">${it.from?esc(it.from.replace('с ','').replace(' (мало данных)','*')):''}</td>`:'')+
     `${tgCell(fR(it.r.revT),tipMed('Выручка · цель',fR(it.r.rev),it.p&&it.p.rev,it.c.rev))}<td>${fR(it.p&&it.p.rev)}</td>`+
     `${tgCell(fP(it.r.pctT),tipMed('Маржинальность · цель',fP(it.r.pct),it.p&&it.p.pct,it.c.pct))}${ed(it,'margin_pct',fP(it.p&&it.p.pct))}`+
-    `${tgCell(fR(it.r.marT),tipMed('Маржа · цель',fR(it.r.mar),it.p&&it.p.mar,it.c.mar))}<td>${fR(it.p&&it.p.mar)}</td><td class="num" title="Норматив маржи, ₽ / 30 дней (из матрицы Ozon)">${!isMember&&normOf(it)!=null?fR(normOf(it)):'<span class="muted">—</span>'}</td>`+
+    `${tgCell(fR(it.r.marT),tipMed('Маржа · цель',fR(it.r.mar),it.p&&it.p.mar,it.c.mar))}<td>${fR(it.p&&it.p.mar)}</td><td class="num" title="Норматив маржи, ₽ / 30 дней (из матрицы Ozon)">${!isMember&&normOf(it)!=null?fR(normOf(it)):'<span class="muted">—</span>'}</td>${devCell(it,isMember)}`+
     `${tgCell(fQ(it.r.qtyT),tipMed('Заказы, шт · цель',fQ(it.r.qty),it.p&&it.p.qty,it.c.qty))}${ed(it,'plan_qty',fQ(it.p&&it.p.qty))}`+
     `${tgCell(fC(it.r.priceT),tipMed('Средняя цена · цель',fC(it.r.price),it.p&&it.p.price,it.c.price))}${ed(it,'price',fC(it.p&&it.p.price))}</tr>`;
   // одна таблица части списка: одинаковая шапка + строки + свой итог
@@ -1150,10 +1153,10 @@ function renderProductsBody(ents,plans,k,ra,all){
     // итог — только число позиций; пустые ячейки держат колонки и разделители
     const total=`<tr class="pr-total"><td>Итого ${list.length} поз.</td>${isAuto()?'<td></td>':''}`+
       `<td class="bs"></td><td></td><td class="bs"></td><td></td>`+
-      `<td class="bs"></td><td></td><td></td>`+
+      `<td class="bs"></td><td></td><td></td><td></td>`+
       `<td class="bs"></td><td></td><td class="bs"></td><td></td></tr>`;
-    return `<table class="plan-tbl pr-tbl"><tr><th rowspan="2" class="sub">Артикул</th>${isAuto()?'<th rowspan="2" class="sub" title="начало общей базы товара (* — мало данных)">База</th>':''}<th colspan="2" class="bs mhead">Выручка, тыс ₽</th><th colspan="2" class="bs mhead">Маржинальность</th><th colspan="3" class="bs mhead">Маржа, тыс ₽</th><th colspan="2" class="bs mhead">Заказы, шт</th><th colspan="2" class="bs mhead">Цена, ₽</th></tr>
-      <tr><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="sub">норматив</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th></tr>${rows}${total}</table>`;
+    return `<table class="plan-tbl pr-tbl"><tr><th rowspan="2" class="sub">Артикул</th>${isAuto()?'<th rowspan="2" class="sub" title="начало общей базы товара (* — мало данных)">База</th>':''}<th colspan="2" class="bs mhead">Выручка, тыс ₽</th><th colspan="2" class="bs mhead">Маржинальность</th><th colspan="4" class="bs mhead">Маржа, тыс ₽</th><th colspan="2" class="bs mhead">Заказы, шт</th><th colspan="2" class="bs mhead">Цена, ₽</th></tr>
+      <tr><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th><th class="sub">норматив</th><th class="sub" title="план − норматив, тыс ₽: зелёный — план ≥ норматива, красный — ниже">откл.</th><th class="bs sub">цель</th><th class="sub">план</th><th class="bs sub">цель</th><th class="sub">план</th></tr>${rows}${total}</table>`;
   };
   // разбивка: первая часть — |план маржи − норматив| ÷ норматив ≤ 20%; вторая — больше 20% либо нет норматива/плана
   // «Раскачка» — товары, вручную перенесённые из второй таблицы (в неё не входят)
