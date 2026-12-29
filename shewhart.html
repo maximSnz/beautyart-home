@@ -135,9 +135,8 @@
         .ptip .h { font-size: 1.05em; margin-bottom: 6px; color: #fde047; }
         .ptip table { border-collapse: collapse; width: 100%; }
         .ptip td { padding: 1px 0; border: 0; background: none; color: #e2e8f0; white-space: nowrap; }
-        .ptip td.v { text-align: right; padding-left: 14px; white-space: nowrap; color: #fff; }
+        .ptip td.v { text-align: right; padding-left: 14px; white-space: normal; word-break: break-word; color: #fff; }
         .ptip .g { color: #4ade80 !important; } .ptip .r { color: #f87171 !important; } .ptip .y { color: #fde047 !important; }
-        .ptip .m { color: #94a3b8; margin-top: 6px; font-size: .9em; white-space: normal; }
         .pr-tbl td.tip { cursor: help; }
         .pr-tbl td.tip:hover { background: rgba(124,58,237,.08); }
         .pr-sub { font-weight: 400; color: #1C0D2E; font-size: 1.02em; margin: 14px 0 2px; }
@@ -1116,17 +1115,17 @@ function renderProductsBody(ents,plans,k,ra,all){
   const normOf=it=>{const m=NORM[it.b];if(!m)return null;const k=it.group?it.offer:(gloveFamily(it.offer)||it.offer);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;};
   // ячейка «цель» с подсказкой (медиана и отклонение плана в коридоре) — оформление .ptip, как в purchase.html
   const tgCell=(txt,tip)=>{const ti=PTIPS.push(tip)-1;return `<td class="num tgt tip" data-ti="${ti}">${txt}</td>`;};
-  const tipMed=(h,med,plan,c,seg)=>({h,rows:[['Медиана',med],['Отклонение (план)',...placeShort(plan,c)]],m:seg});
+  const tipMed=(h,med,plan,c)=>({h,rows:[['Медиана',med],['Отклонение (план)',...placeShort(plan,c)]]});
   // подсветка по маржинальности цели: < 0 — ярко-розовая, 0…5% — бледно-розовая (решение владельца 29.10.2026)
   const tgCls=it=>{const v=it.r.pctT;return v==null?'':v<0?' tg-neg':v<5?' tg-low':'';};
   const lnk=it=>`<span class="rnp-link" title="Рука на пульсе${it.group?' группы':''}" onclick="openRnp(event,'${it.b}','${esc(it.offer)}')">${esc(it.offer)}</span>`;
   const tr=(it,cls,label,isMember)=>`<tr class="${cls}${tgCls(it)}"${it.group?` onclick="togglePr('${it.gkey}')" style="cursor:pointer"`:''}><td>${label}${ent(it.b)}</td>`+
     (isAuto()?`<td class="muted" title="${esc(it.from||'')}">${it.from?esc(it.from.replace('с ','').replace(' (мало данных)','*')):''}</td>`:'')+
-    `${tgCell(fR(it.r.revT),tipMed('Выручка · цель',fR(it.r.rev),it.p&&it.p.rev,it.c.rev,it.segTxtR))}<td>${fR(it.p&&it.p.rev)}</td>`+
-    `${tgCell(fP(it.r.pctT),tipMed('Маржинальность · цель',fP(it.r.pct),it.p&&it.p.pct,it.c.pct,it.segTxt))}${ed(it,'margin_pct',fP(it.p&&it.p.pct))}`+
-    `${tgCell(fR(it.r.marT),tipMed('Маржа · цель',fR(it.r.mar),it.p&&it.p.mar,it.c.mar,it.segTxtR+'; '+it.segTxt))}<td>${fR(it.p&&it.p.mar)}</td><td class="num" title="Норматив маржи, ₽ / 30 дней (из матрицы Ozon)">${!isMember&&normOf(it)!=null?fR(normOf(it)):'<span class="muted">—</span>'}</td>`+
-    `${tgCell(fQ(it.r.qtyT),tipMed('Заказы, шт · цель',fQ(it.r.qty),it.p&&it.p.qty,it.c.qty,it.qtyTxt))}${ed(it,'plan_qty',fQ(it.p&&it.p.qty))}`+
-    `${tgCell(fC(it.r.priceT),tipMed('Средняя цена · цель',fC(it.r.price),it.p&&it.p.price,it.c.price,it.qtyTxt))}${ed(it,'price',fC(it.p&&it.p.price))}</tr>`;
+    `${tgCell(fR(it.r.revT),tipMed('Выручка · цель',fR(it.r.rev),it.p&&it.p.rev,it.c.rev))}<td>${fR(it.p&&it.p.rev)}</td>`+
+    `${tgCell(fP(it.r.pctT),tipMed('Маржинальность · цель',fP(it.r.pct),it.p&&it.p.pct,it.c.pct))}${ed(it,'margin_pct',fP(it.p&&it.p.pct))}`+
+    `${tgCell(fR(it.r.marT),tipMed('Маржа · цель',fR(it.r.mar),it.p&&it.p.mar,it.c.mar))}<td>${fR(it.p&&it.p.mar)}</td><td class="num" title="Норматив маржи, ₽ / 30 дней (из матрицы Ozon)">${!isMember&&normOf(it)!=null?fR(normOf(it)):'<span class="muted">—</span>'}</td>`+
+    `${tgCell(fQ(it.r.qtyT),tipMed('Заказы, шт · цель',fQ(it.r.qty),it.p&&it.p.qty,it.c.qty))}${ed(it,'plan_qty',fQ(it.p&&it.p.qty))}`+
+    `${tgCell(fC(it.r.priceT),tipMed('Средняя цена · цель',fC(it.r.price),it.p&&it.p.price,it.c.price))}${ed(it,'price',fC(it.p&&it.p.price))}</tr>`;
   // одна таблица части списка: одинаковая шапка + строки + свой итог
   const tbl=list=>{
     let rows='';
@@ -1167,8 +1166,7 @@ function renderProductsBody(ents,plans,k,ra,all){
 // карточка-подсказка ячеек (оформление как .ptip в purchase.html): медиана и отклонение плана
 function ptipHtml(o){
   return `${o.h!=null?`<div class="h">${esc(o.h)}</div>`:''}`+
-    (o.rows?`<table>${o.rows.map(r=>{const [l,v,c]=r;return `<tr><td>${esc(l)}</td><td class="v ${c||''}">${esc(String(v))}</td></tr>`;}).join('')}</table>`:'')+
-    (o.m?`<div class="m">${esc(o.m)}</div>`:'');
+    (o.rows?`<table>${o.rows.map(r=>{const [l,v,c]=r;return `<tr><td>${esc(l)}</td><td class="v ${c||''}">${esc(String(v))}</td></tr>`;}).join('')}</table>`:'');
 }
 function bindPrTip(){
   const box=document.getElementById('prBody');if(!box||box._tip)return;box._tip=1;
