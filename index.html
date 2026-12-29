@@ -504,6 +504,9 @@
  #dashCard .g2-c{position:absolute;left:0;right:0;top:42%;text-align:center}
  #dashCard .g2-v{font-size:1.5em;font-weight:bold;line-height:1}
  #dashCard .g2-em{font-size:.95em;line-height:1.1}
+ #dashCard .g2-emoji{font-size:13px}
+ #dashCard .hypo-gaugewrap{width:100%;max-width:210px;margin:2px auto;display:flex;align-items:center;justify-content:center;flex:1;min-height:0}
+ #dashCard .hypo-gaugewrap .g2-wrap{max-width:176px}
  #dashCard .g2-lbl{font-size:.68em;color:#544273;text-transform:uppercase;letter-spacing:.4px}
  #dashCard .g2-sub{font-size:.72em;color:#544273}
  #dashCard .g2-end{transform-box:fill-box;transform-origin:center;animation:endPulse 1.6s ease-in-out infinite}
@@ -562,19 +565,25 @@
  #dashCard .loss-arrow{font-size:1.8em;color:#E33D78;animation:arrZap 1.3s ease-in-out infinite}
  @keyframes arrZap{0%,100%{transform:translateX(0);opacity:.55}50%{transform:translateX(5px);opacity:1}}
  /* сжигание денег */
- #dashCard .burn-art{width:64px;height:64px;flex:0 0 auto;overflow:visible}
- #dashCard .burn-glow{opacity:.25;filter:blur(4px);animation:burnGlow 1.4s ease-in-out infinite}
- @keyframes burnGlow{0%,100%{opacity:.2;transform:scale(.94)}50%{opacity:.45;transform:scale(1.1)}}
+ #dashCard .burn-art{width:88px;height:88px;flex:0 0 auto;overflow:visible}
+ #dashCard .burn-glow{opacity:.3;filter:blur(5px);transform-box:fill-box;transform-origin:center;animation:burnGlow 1.4s ease-in-out infinite}
+ @keyframes burnGlow{0%,100%{opacity:.22;transform:scale(.92)}50%{opacity:.5;transform:scale(1.12)}}
  #dashCard .flame{transform-box:fill-box;transform-origin:bottom center;animation:flameFlick 1.1s ease-in-out infinite}
  #dashCard .f2{animation-delay:.25s}
  #dashCard .f3{animation-delay:.55s}
- @keyframes flameFlick{0%,100%{transform:scaleY(.9) scaleX(1);opacity:.9}50%{transform:scaleY(1.14) scaleX(.95);opacity:1}}
+ #dashCard .f4{animation-delay:.15s}
+ @keyframes flameFlick{0%,100%{transform:scaleY(.9) scaleX(1);opacity:.9}50%{transform:scaleY(1.16) scaleX(.94);opacity:1}}
  #dashCard .bnk{transform-box:fill-box;transform-origin:center;animation:bnBurn 2.4s ease-in infinite}
- @keyframes bnBurn{0%{transform:translateY(6px) scale(1);opacity:1}55%{opacity:.9}100%{transform:translateY(-16px) scale(.8);opacity:0}}
+ #dashCard .bnk2{transform-box:fill-box;transform-origin:center;animation:bnBurn2 3.1s ease-in infinite}
+ @keyframes bnBurn{0%{transform:translateY(6px) scale(1);opacity:1}55%{opacity:.9}100%{transform:translateY(-20px) scale(.78);opacity:0}}
+ @keyframes bnBurn2{0%{transform:translateY(2px) scale(1);opacity:.9}60%{opacity:.75}100%{transform:translateY(-14px) scale(.82);opacity:0}}
  #dashCard .ember{transform-box:fill-box;animation:emberUp 1.8s ease-out infinite}
  #dashCard .m2{animation-delay:.6s}
  #dashCard .m3{animation-delay:1.15s}
- @keyframes emberUp{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
+ #dashCard .m4{animation-delay:.35s}
+ #dashCard .m5{animation-delay:.95s}
+ #dashCard .m6{animation-delay:1.5s}
+ @keyframes emberUp{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-30px);opacity:0}}
  #dashCard .loss-meter{height:9px;border-radius:6px;background:rgba(28,13,46,.10);overflow:hidden}
  #dashCard .loss-fill{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#E33D78,#f59e0b)}
  #dashCard .loss-note{font-size:.74em;color:#544273}
@@ -2882,18 +2891,20 @@ function topRack(m){const rows=[];
 function arc(a0,a1){const cx=40,cy=45,r=30,rad=a=>a*Math.PI/180;const x0=cx+r*Math.sin(rad(a0)),y0=cy-r*Math.cos(rad(a0)),x1=cx+r*Math.sin(rad(a1)),y1=cy-r*Math.cos(rad(a1));return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;}
 function gColor(p){const z=[[40,227,61,120],[70,217,119,6],[85,245,158,11],[92,22,163,74],[100,74,222,128]];p=Math.max(40,Math.min(p,100));for(let i=0;i<z.length-1;i++){const a=z[i],b=z[i+1];if(p<=b[0]){const t=(p-a[0])/(b[0]-a[0]);return `rgb(${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)},${Math.round(a[3]+(b[3]-a[3])*t)})`;}}const l=z[z.length-1];return `rgb(${l[1]},${l[2]},${l[3]})`;}
 function zArc(a0,a1,cx,cy,r){const rad=a=>a*Math.PI/180;const x0=cx+r*Math.sin(rad(a0)),y0=cy-r*Math.cos(rad(a0)),x1=cx+r*Math.sin(rad(a1)),y1=cy-r*Math.cos(rad(a1));return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;}
-function gauge(pct,label,F,P,unit){const CX=60,CY=62,R=46,ZO=[[-90,18,'#E33D78'],[18,54,'#d97706'],[54,72,'#f59e0b'],[72,81,'#16a34a'],[81,90,'#4ade80']];
+function statusEmoji(pct){return pct>=95?'🚀':(pct>=90?'🔥':(pct>=80?'🙂':(pct>=60?'😐':'💩')));}
+function arcGauge(pct,label,sub){const CX=60,CY=62,R=46,ZO=[[-90,18,'#E33D78'],[18,54,'#d97706'],[54,72,'#f59e0b'],[72,81,'#16a34a'],[81,90,'#4ade80']];
   const base=`<path class="g2-bg" d="${zArc(-90,90,CX,CY,R)}"/>`+ZO.map(z=>`<path d="${zArc(z[0],z[1],CX,CY,R)}" fill="none" stroke="${z[2]}" stroke-width="9" opacity="0.2"/>`).join('');
-  if(pct==null)return `<div class="g2"><div class="g2-wrap"><svg class="g2-svg" viewBox="0 0 120 74">${base}</svg><div class="g2-c"><div class="g2-v">—</div></div></div><div class="g2-lbl">${label}</div><div class="g2-sub">нет плана</div></div>`;
-  const p=Math.round(pct),col=gColor(pct),em=pct>=95?'🚀':(pct>=90?'🔥':(pct>=80?'🙂':(pct>=60?'😐':'💩')));
+  if(pct==null)return `<div class="g2"><div class="g2-wrap"><svg class="g2-svg" viewBox="0 0 120 80">${base}</svg><div class="g2-c"><div class="g2-v">—</div></div></div><div class="g2-lbl">${label}</div><div class="g2-sub">${sub||''}</div></div>`;
+  const p=Math.round(pct),col=gColor(pct),em=statusEmoji(pct);
   const cap=Math.max(0,Math.min(pct,100)),ang=(cap/100*180-90).toFixed(1),L=(Math.PI*R).toFixed(1),off=(Math.PI*R*(1-cap/100)).toFixed(1);
-  return `<div class="g2"><div class="g2-wrap"><svg class="g2-svg" viewBox="0 0 120 74">${base}
+  return `<div class="g2"><div class="g2-wrap"><svg class="g2-svg" viewBox="0 0 120 80">${base}
     <path class="g2-arc" d="${zArc(-90,90,CX,CY,R)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" data-off="${off}"/>
     <g class="d-needle" data-ang="${ang}" style="transform:rotate(-90deg);transform-box:view-box;transform-origin:60px 62px"><path d="M57 62 L60.2 26 L63 62 Z" fill="${col}"/></g>
-    <g class="d-endg" data-ang="${ang}" style="transform:rotate(-90deg);transform-box:view-box;transform-origin:60px 62px"><circle class="g2-end" cx="60" cy="16" r="4.5" fill="${col}"/></g>
+    <g class="d-endg" data-ang="${ang}" style="transform:rotate(-90deg);transform-box:view-box;transform-origin:60px 62px"><circle class="g2-end" cx="60" cy="16" r="4.5" fill="${col}"/><text class="g2-emoji" x="60" y="8" text-anchor="middle">${em}</text></g>
     <circle cx="60" cy="62" r="5" fill="#fff" stroke="${col}" stroke-width="2"/></svg>
-    <div class="g2-c"><div class="g2-v" style="color:${col}" data-count="${p}" data-suffix="%">0%</div><div class="g2-em">${em}</div></div></div>
-    <div class="g2-lbl">${label}</div><div class="g2-sub">${fN(Math.round(F))} / ${fN(Math.round(P))} ${unit}</div></div>`;}
+    <div class="g2-c"><div class="g2-v" style="color:${col}" data-count="${p}" data-suffix="%">0%</div></div></div>
+    <div class="g2-lbl">${label}</div><div class="g2-sub">${sub||''}</div></div>`;}
+function gauge(pct,label,F,P,unit){return arcGauge(pct,label,pct==null?'нет плана':`${fN(Math.round(F))} / ${fN(Math.round(P))} ${unit}`);}
 function meters(s){const oPct=s.oP>0?s.oF/s.oP*100:null,rPct=s.rP>0?s.rF/s.rP*100:null;return `<div class="d-meters">${gauge(oPct,'Заказы, шт',s.oF,s.oP,'шт')}${gauge(rPct,'Выручка, ₽',s.rF,s.rP,'₽')}</div>`;}
 function ring(rate){const R=58,C=2*Math.PI*R,val=rate==null?0:Math.max(0,Math.min(100,rate)),off=C*(1-val/100),col=val>=70?'#16a34a':(val>=40?'#d97706':'#E33D78');
   return `<div class="d-ringwrap"><svg class="d-ring" viewBox="0 0 140 140"><circle class="d-ring-bg" cx="70" cy="70" r="${R}"/><circle class="d-ring-fg" cx="70" cy="70" r="${R}" stroke="${col}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg><div class="d-ringtxt"><b data-count="${Math.round(val)}" data-suffix="%">0%</b><span>успешность</span></div></div>`;}
@@ -2908,16 +2919,18 @@ function listPanel(title,rows,empty){if(!rows.length)return `<div class="d-panel
   return `<div class="d-panel"><div class="d-ptitle">${title}</div>
     <table class="d-list"><thead><tr><th>Артикул</th><th style="text-align:center">Юрл</th><th>План</th><th>Факт</th><th>Откл.</th></tr></thead><tbody>${body}</tbody></table></div>`;}
 
-function burnArt(){return `<svg class="burn-art" viewBox="0 0 84 84" aria-hidden="true"><defs>
-   <linearGradient id="bfg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E33D78"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>
-   <circle class="burn-glow" cx="42" cy="54" r="18" fill="#f59e0b"/>
-   <g class="bnk"><rect x="26" y="44" width="32" height="18" rx="2.5" fill="#4ade80"/><circle cx="42" cy="53" r="5" fill="#16a34a" opacity=".55"/><text x="42" y="56.5" text-anchor="middle" font-size="9" fill="#065f46" font-family="Forum">₽</text></g>
-   <path class="flame f1" d="M42 15 C36 27 30 31 33 41 C35 48 38 49 42 49 C46 49 49 48 51 41 C54 31 48 27 42 15 Z" fill="url(#bfg)"/>
-   <path class="flame f2" d="M27 33 C24 40 23 43 26 47 C28 50 31 50 32 47 C34 43 31 39 27 33 Z" fill="url(#bfg)" opacity=".85"/>
-   <path class="flame f3" d="M57 33 C60 40 61 43 58 47 C56 50 53 50 52 47 C50 43 53 39 57 33 Z" fill="url(#bfg)" opacity=".85"/>
-   <circle class="ember m1" cx="42" cy="30" r="2" fill="#fde047"/>
-   <circle class="ember m2" cx="34" cy="34" r="1.6" fill="#f59e0b"/>
-   <circle class="ember m3" cx="50" cy="33" r="1.6" fill="#f59e0b"/></svg>`;}
+function burnArt(){return `<svg class="burn-art" viewBox="0 0 120 120" aria-hidden="true"><defs>
+   <linearGradient id="bfg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E33D78"/><stop offset=".45" stop-color="#f59e0b"/><stop offset="1" stop-color="#fde047"/></linearGradient>
+   <radialGradient id="bglow"><stop offset="0" stop-color="#f59e0b" stop-opacity=".6"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs>
+   <ellipse class="burn-glow" cx="60" cy="90" rx="42" ry="17" fill="url(#bglow)"/>
+   <g class="bnk2"><rect x="24" y="88" width="52" height="22" rx="3" fill="#22c55e" opacity=".85"/></g>
+   <g class="bnk"><rect x="36" y="78" width="48" height="26" rx="3" fill="#4ade80"/><circle cx="60" cy="91" r="8" fill="#16a34a" opacity=".5"/><text x="60" y="95" text-anchor="middle" font-size="13" fill="#065f46" font-family="Forum">₽</text></g>
+   <path class="flame f2" d="M30 52 C24 66 23 74 30 82 C35 88 42 87 44 82 C48 74 40 64 30 52 Z" fill="url(#bfg)" opacity=".85"/>
+   <path class="flame f3" d="M90 52 C96 66 97 74 90 82 C85 88 78 87 76 82 C72 74 80 64 90 52 Z" fill="url(#bfg)" opacity=".85"/>
+   <path class="flame f1" d="M60 12 C48 40 39 49 45 69 C48 82 55 84 60 84 C65 84 72 82 75 69 C81 49 72 40 60 12 Z" fill="url(#bfg)"/>
+   <path class="flame f4" d="M60 38 C53 54 49 61 53 72 C55 80 60 80 60 80 C60 80 65 80 67 72 C71 61 67 54 60 38 Z" fill="#fff3a8" opacity=".9"/>
+   <circle class="ember m1" cx="60" cy="30" r="2.6" fill="#fde047"/><circle class="ember m2" cx="46" cy="44" r="2" fill="#f59e0b"/><circle class="ember m3" cx="74" cy="42" r="2" fill="#f59e0b"/>
+   <circle class="ember m4" cx="40" cy="30" r="1.6" fill="#fde047"/><circle class="ember m5" cx="82" cy="32" r="1.6" fill="#fde047"/><circle class="ember m6" cx="60" cy="20" r="1.8" fill="#f59e0b"/></svg>`;}
 function lossPanel(m){const IDEAL=rateKpi1(1)+kpi2adj(1);   // ставка при 100% по деньгам и по позициям = 1,1% + 0,2% = 1,3%
   let pm=0,fm=0,lostMar=0,lostPrem=0,idealPrem=0,nowPrem=0,rates=[];
   ['ip','ooo'].forEach(b=>{const E=ENT[b];if(!E)return;const list=E.ROWS.filter(p=>(m==='m1')===E.m1.test(p.offer_id));
@@ -2965,12 +2978,12 @@ function bodyFor(m){const mgrName=m==='m1'?'Илья':'Ольга';
   const speed=`<div class="d-panel"><div class="d-ptitle">Спидометры · вчера / план</div>
     <div class="d-ent">Ozon ИП</div>${meters(ip)}
     <div class="d-ent">Ozon ООО</div>${meters(ooo)}</div>`;
-  const hypo=`<div class="d-panel"><div class="d-ptitle">🎯 Качество гипотез</div>${ring(rate)}
+  const hypo=`<div class="d-panel"><div class="d-ptitle">🎯 Качество гипотез</div>
+    <div class="hypo-gaugewrap">${arcGauge(rate,'Успешность',ht>0?`${hyp.suc} из ${ht} зафиксированных`:'пока нет зафиксированных гипотез')}</div>
     <div class="d-chiprow">
       <div class="d-chip d-a"><b data-count="${hyp.act}">0</b><span>Активных</span></div>
       <div class="d-chip d-s"><b data-count="${hyp.suc}">0</b><span>Успешных</span></div>
-      <div class="d-chip d-f"><b data-count="${hyp.fail}">0</b><span>Неудачных</span></div></div>
-    <div class="d-ssub" style="text-align:center">${ht>0?hyp.suc+' из '+ht+' зафиксированных':'пока нет зафиксированных гипотез'}</div></div>`;
+      <div class="d-chip d-f"><b data-count="${hyp.fail}">0</b><span>Неудачных</span></div></div></div>`;
   const motiv=`<div class="d-panel"><div class="d-ptitle">💰 Мотивация · ${mgrName}</div>
     <div class="d-row"><div class="l">Оклад, ₽</div><div class="v big">${fN(OKLAD)}</div></div>
     ${motivBlock(ip)}${motivBlock(ooo)}
@@ -2986,6 +2999,7 @@ function bodyFor(m){const mgrName=m==='m1'?'Илья':'Ольга';
 function fx(root){
   root.querySelectorAll('.d-needle').forEach(g=>{const a=parseFloat(g.dataset.ang)||0;g.animate([{transform:'rotate(-90deg)'},{transform:'rotate('+a+'deg)'}],{duration:1050,easing:'cubic-bezier(.2,1.5,.35,1)',fill:'forwards'});});
   root.querySelectorAll('.d-endg').forEach(g=>{const a=parseFloat(g.dataset.ang)||0;g.animate([{transform:'rotate(-90deg)'},{transform:'rotate('+a+'deg)'}],{duration:1050,easing:'cubic-bezier(.2,1.5,.35,1)',fill:'forwards'});});
+  root.querySelectorAll('.g2-emoji').forEach(t=>{const g=t.closest('.d-endg');const a=parseFloat(g.dataset.ang)||0;t.style.transformBox='fill-box';t.style.transformOrigin='center';t.animate([{transform:'rotate(90deg)'},{transform:'rotate('+(-a)+'deg)'}],{duration:1050,easing:'cubic-bezier(.2,1.5,.35,1)',fill:'forwards'});});
   root.querySelectorAll('.g2-arc').forEach(el=>{const L=parseFloat(el.getAttribute('stroke-dasharray')),off=parseFloat(el.dataset.off);el.animate([{strokeDashoffset:L},{strokeDashoffset:off}],{duration:1150,easing:'ease-out',fill:'forwards'});});
   root.querySelectorAll('.d-ring-fg').forEach(c=>{const C=parseFloat(c.getAttribute('stroke-dasharray')),off=parseFloat(c.dataset.off);c.animate([{strokeDashoffset:C},{strokeDashoffset:off}],{duration:1050,easing:'ease-out',fill:'forwards'});});
   root.querySelectorAll('.loss-fill').forEach(el=>{const w=parseFloat(el.dataset.w)||0;el.animate([{width:'0%'},{width:w+'%'}],{duration:1100,easing:'ease-out',fill:'forwards'});});
