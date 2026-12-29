@@ -76,5 +76,7 @@ function addLogout(){
   btn.style.cssText="margin-left:auto;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:10px;padding:7px 16px;font-family:'Forum',serif;font-size:1em;cursor:pointer";
   h.appendChild(btn);
 }
-window.BA_AUTH={login,logout,has:url=>{const b=baseOf(url);return !!(b&&read()[b]);},email:()=>read().email||''};
+window.BA_AUTH={login,logout,has:url=>{const b=baseOf(url);return !!(b&&read()[b]);},email:()=>read().email||'',
+  // свежие заголовки (apikey + токен) для любой базы — нужно страницам, читающим ИП и ООО сразу (дашборд на главной)
+  tokenFor:async url=>{const b=baseOf(url);if(!b)return null;try{const a=await token(b);return a?{apikey:BASES[b].anon,Authorization:'Bearer '+a}:null;}catch(e){console.warn('[auth] tokenFor '+b,e);return null;}}};
 })();
