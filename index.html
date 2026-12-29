@@ -504,7 +504,10 @@
  #dashCard .g2-c{position:absolute;left:0;right:0;top:42%;text-align:center}
  #dashCard .g2-v{font-size:1.5em;font-weight:bold;line-height:1}
  #dashCard .g2-em{font-size:.95em;line-height:1.1}
- #dashCard .g2-emoji{font-size:13px}
+ #dashCard .g2-halo{transform-box:fill-box;transform-origin:center;animation:haloPulse 1.9s ease-in-out infinite}
+ @keyframes haloPulse{0%,100%{transform:scale(.85);opacity:.16}50%{transform:scale(1.32);opacity:.4}}
+ #dashCard .g2-spark{transform-box:fill-box;transform-origin:center;animation:sparkSpin 3.4s linear infinite}
+ @keyframes sparkSpin{to{transform:rotate(360deg)}}
  #dashCard .hypo-gaugewrap{width:100%;max-width:210px;margin:2px auto;display:flex;align-items:center;justify-content:center;flex:1;min-height:0}
  #dashCard .hypo-gaugewrap .g2-wrap{max-width:176px}
  #dashCard .g2-lbl{font-size:.68em;color:#544273;text-transform:uppercase;letter-spacing:.4px}
@@ -2895,12 +2898,12 @@ function statusEmoji(pct){return pct>=95?'🚀':(pct>=90?'🔥':(pct>=80?'🙂':
 function arcGauge(pct,label,sub){const CX=60,CY=62,R=46,ZO=[[-90,18,'#E33D78'],[18,54,'#d97706'],[54,72,'#f59e0b'],[72,81,'#16a34a'],[81,90,'#4ade80']];
   const base=`<path class="g2-bg" d="${zArc(-90,90,CX,CY,R)}"/>`+ZO.map(z=>`<path d="${zArc(z[0],z[1],CX,CY,R)}" fill="none" stroke="${z[2]}" stroke-width="9" opacity="0.2"/>`).join('');
   if(pct==null)return `<div class="g2"><div class="g2-wrap"><svg class="g2-svg" viewBox="0 0 120 80">${base}</svg><div class="g2-c"><div class="g2-v">—</div></div></div><div class="g2-lbl">${label}</div><div class="g2-sub">${sub||''}</div></div>`;
-  const p=Math.round(pct),col=gColor(pct),em=statusEmoji(pct);
+  const p=Math.round(pct),col=gColor(pct);
   const cap=Math.max(0,Math.min(pct,100)),ang=(cap/100*180-90).toFixed(1),L=(Math.PI*R).toFixed(1),off=(Math.PI*R*(1-cap/100)).toFixed(1);
   return `<div class="g2"><div class="g2-wrap"><svg class="g2-svg" viewBox="0 0 120 80">${base}
     <path class="g2-arc" d="${zArc(-90,90,CX,CY,R)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" data-off="${off}"/>
     <g class="d-needle" data-ang="${ang}" style="transform:rotate(-90deg);transform-box:view-box;transform-origin:60px 62px"><path d="M57 62 L60.2 26 L63 62 Z" fill="${col}"/></g>
-    <g class="d-endg" data-ang="${ang}" style="transform:rotate(-90deg);transform-box:view-box;transform-origin:60px 62px"><circle class="g2-end" cx="60" cy="16" r="4.5" fill="${col}"/><text class="g2-emoji" x="60" y="8" text-anchor="middle">${em}</text></g>
+    <g class="d-endg" data-ang="${ang}" style="transform:rotate(-90deg);transform-box:view-box;transform-origin:60px 62px"><circle class="g2-halo" cx="60" cy="16" r="10" fill="${col}"/><circle class="g2-end" cx="60" cy="16" r="4.6" fill="${col}"/><path class="g2-spark" d="M60 7.5 L62 14 L68.5 16 L62 18 L60 24.5 L58 18 L51.5 16 L58 14 Z" fill="#fff" opacity=".95"/></g>
     <circle cx="60" cy="62" r="5" fill="#fff" stroke="${col}" stroke-width="2"/></svg>
     <div class="g2-c"><div class="g2-v" style="color:${col}" data-count="${p}" data-suffix="%">0%</div></div></div>
     <div class="g2-lbl">${label}</div><div class="g2-sub">${sub||''}</div></div>`;}
@@ -2999,7 +3002,6 @@ function bodyFor(m){const mgrName=m==='m1'?'Илья':'Ольга';
 function fx(root){
   root.querySelectorAll('.d-needle').forEach(g=>{const a=parseFloat(g.dataset.ang)||0;g.animate([{transform:'rotate(-90deg)'},{transform:'rotate('+a+'deg)'}],{duration:1050,easing:'cubic-bezier(.2,1.5,.35,1)',fill:'forwards'});});
   root.querySelectorAll('.d-endg').forEach(g=>{const a=parseFloat(g.dataset.ang)||0;g.animate([{transform:'rotate(-90deg)'},{transform:'rotate('+a+'deg)'}],{duration:1050,easing:'cubic-bezier(.2,1.5,.35,1)',fill:'forwards'});});
-  root.querySelectorAll('.g2-emoji').forEach(t=>{const g=t.closest('.d-endg');const a=parseFloat(g.dataset.ang)||0;t.style.transformBox='fill-box';t.style.transformOrigin='center';t.animate([{transform:'rotate(90deg)'},{transform:'rotate('+(-a)+'deg)'}],{duration:1050,easing:'cubic-bezier(.2,1.5,.35,1)',fill:'forwards'});});
   root.querySelectorAll('.g2-arc').forEach(el=>{const L=parseFloat(el.getAttribute('stroke-dasharray')),off=parseFloat(el.dataset.off);el.animate([{strokeDashoffset:L},{strokeDashoffset:off}],{duration:1150,easing:'ease-out',fill:'forwards'});});
   root.querySelectorAll('.d-ring-fg').forEach(c=>{const C=parseFloat(c.getAttribute('stroke-dasharray')),off=parseFloat(c.dataset.off);c.animate([{strokeDashoffset:C},{strokeDashoffset:off}],{duration:1050,easing:'ease-out',fill:'forwards'});});
   root.querySelectorAll('.loss-fill').forEach(el=>{const w=parseFloat(el.dataset.w)||0;el.animate([{width:'0%'},{width:w+'%'}],{duration:1100,easing:'ease-out',fill:'forwards'});});
