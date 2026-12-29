@@ -592,11 +592,9 @@
  #dashCard .loss-note{font-size:.74em;color:#544273}
  /* виджеты: календарь, часы, погода */
  #dashCard .d-widgets{justify-content:flex-start}
- #dashCard .w-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex:1;min-height:0;align-items:center;text-align:center}
+ #dashCard .w-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0;align-items:center;text-align:center}
  @media (max-width:1000px){#dashCard .w-grid{grid-template-columns:1fr 1fr}}
  @media (max-width:640px){#dashCard .w-grid{grid-template-columns:1fr}}
- #dashCard .d-widgets.no-wx .w-grid{grid-template-columns:1fr 1fr}
- @media (max-width:640px){#dashCard .d-widgets.no-wx .w-grid{grid-template-columns:1fr}}
  #dashCard .w-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;height:100%}
  #dashCard .w-cal{width:100%}
  #dashCard .w-cal-head{font-weight:bold;color:#544273;font-size:1em;margin-bottom:6px;text-transform:capitalize}
@@ -615,11 +613,6 @@
  #dashCard .w-hub{fill:#E33D78}
  #dashCard .w-digital{font-size:1.9em;font-weight:bold;font-variant-numeric:tabular-nums;color:#1C0D2E;line-height:1.05}
  #dashCard .w-date{font-size:.85em;color:#544273;text-transform:capitalize}
- #dashCard .w-wx{display:flex;flex-direction:column;align-items:center;gap:4px}
- #dashCard .w-ic{width:48px;height:48px}
- #dashCard .w-temp{font-size:2em;font-weight:bold;color:#1C0D2E;line-height:1}
- #dashCard .w-desc{font-size:.84em;color:#544273}
- #dashCard .w-load{font-size:.9em;color:#94a3b8}
  /* пароль-гейт дашборда */
  #dashGate{padding:30px 28px;max-width:460px;margin:40px auto;text-align:center}
  #dashGate .g-logo{width:64px;margin-bottom:10px}
@@ -2964,7 +2957,7 @@ function burnArt(){return `<svg class="burn-art" viewBox="0 0 120 120" aria-hidd
    <circle class="ember m1" cx="60" cy="30" r="2.6" fill="#fde047"/><circle class="ember m2" cx="46" cy="44" r="2" fill="#f59e0b"/><circle class="ember m3" cx="74" cy="42" r="2" fill="#f59e0b"/>
    <circle class="ember m4" cx="40" cy="30" r="1.6" fill="#fde047"/><circle class="ember m5" cx="82" cy="32" r="1.6" fill="#fde047"/><circle class="ember m6" cx="60" cy="20" r="1.8" fill="#f59e0b"/></svg>`;}
 /* ---------- виджеты: календарь, часы, погода ---------- */
-let WIDGET_TIMER=null,WX={data:null,ts:0};
+let WIDGET_TIMER=null;
 function analogSvg(){let ticks='';for(let i=0;i<12;i++){const a=i*30*Math.PI/180;ticks+=`<line class="w-tick" x1="${(50+Math.sin(a)*39).toFixed(1)}" y1="${(50-Math.cos(a)*39).toFixed(1)}" x2="${(50+Math.sin(a)*44).toFixed(1)}" y2="${(50-Math.cos(a)*44).toFixed(1)}"/>`;}
   return `<svg class="w-analog" viewBox="0 0 100 100"><circle class="w-face" cx="50" cy="50" r="46"/>${ticks}<line id="wHour" class="w-hand w-hour" x1="50" y1="50" x2="50" y2="28"/><line id="wMin" class="w-hand w-min" x1="50" y1="50" x2="50" y2="18"/><line id="wSec" class="w-hand w-sec" x1="50" y1="58" x2="50" y2="16"/><circle class="w-hub" cx="50" cy="50" r="3"/></svg>`;}
 function tickClock(){const now=new Date();
@@ -2977,38 +2970,13 @@ function drawCal(el){const now=new Date(),y=now.getFullYear(),m=now.getMonth();c
   for(let i=0;i<start;i++)h+='<span></span>';
   for(let d=1;d<=days;d++)h+=`<span class="w-day${d===now.getDate()?' today':''}">${d}</span>`;
   el.innerHTML=h+'</div>';}
-function wxLabel(c){if(c===0)return 'Ясно';if(c<=3)return 'Переменная облачность';if(c===45||c===48)return 'Туман';if(c<=57)return 'Морось';if(c<=67)return 'Дождь';if(c<=77)return 'Снег';if(c<=82)return 'Ливень';if(c<=86)return 'Снегопад';return 'Гроза';}
-function wxIcon(c){const S=inner=>`<svg class="w-ic" viewBox="0 0 24 24">${inner}</svg>`;
-  const sun=`<circle cx="12" cy="12" r="4.6" fill="#f59e0b"/><g stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<line x1="${(12+Math.cos(r)*7).toFixed(1)}" y1="${(12+Math.sin(r)*7).toFixed(1)}" x2="${(12+Math.cos(r)*9.4).toFixed(1)}" y2="${(12+Math.sin(r)*9.4).toFixed(1)}"/>`;}).join('')}</g>`;
-  const cloud=`<path d="M7.5 18.5h8.6a4.05 4.05 0 0 0 .2-8.08 6 6 0 0 0-11.3 1.9A3.3 3.3 0 0 0 7.5 18.5Z" fill="#cbd5e1"/>`;
-  if(c===0)return S(sun);
-  if(c<=3)return S(`<circle cx="8.5" cy="8" r="3.2" fill="#f59e0b"/>${cloud}`);
-  if(c===45||c===48)return S(cloud);
-  if(c<=67||(c>=80&&c<=82))return S(`${cloud}<g stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"><line x1="9" y1="19.6" x2="8" y2="22"/><line x1="13" y1="19.6" x2="12" y2="22"/><line x1="17" y1="19.6" x2="16" y2="22"/></g>`);
-  if(c<=77||(c>=85&&c<=86))return S(`${cloud}<g stroke="#60a5fa" stroke-width="1.7" stroke-linecap="round"><line x1="9" y1="20" x2="9" y2="22.3"/><line x1="13" y1="20" x2="13" y2="22.3"/><line x1="17" y1="20" x2="17" y2="22.3"/></g>`);
-  return S(`${cloud}<path d="M13 11.6l-3 5.2h3l-2 5.2 5.2-6.2h-3l2-4.2z" fill="#f59e0b"/>`);}
-function hideWx(){const c=document.getElementById('dashWxCell');if(c)c.remove();const p=document.querySelector('#dashBody .d-widgets');if(p)p.classList.add('no-wx');}
-function loadWeather(){const el=document.getElementById('dashWeather');if(!el)return;
-  if(WX.data&&Date.now()-WX.ts<1800000){el.innerHTML=wxHtml(WX.data,WX.city);return;}
-  if(!navigator.geolocation){hideWx();return;}
-  navigator.geolocation.getCurrentPosition(async pos=>{
-    try{const la=pos.coords.latitude,lo=pos.coords.longitude;
-      const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,weather_code&timezone=auto`);
-      const j=await r.json();if(!j||!j.current)throw new Error('no data');
-      let city='';try{const g=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=ru`);const gj=await g.json();city=gj.city||gj.locality||gj.principalSubdivision||'';}catch(e){}
-      WX={data:j.current,city:city,ts:Date.now()};
-      const el2=document.getElementById('dashWeather');if(el2)el2.innerHTML=wxHtml(j.current,city);
-    }catch(e){hideWx();}
-  },()=>hideWx(),{enableHighAccuracy:false,timeout:8000,maximumAge:600000});}
-function wxHtml(c,city){return `<div class="w-wx">${wxIcon(c.weather_code)}<div class="w-temp">${Math.round(c.temperature_2m)}°</div><div class="w-desc">${wxLabel(c.weather_code)}${city?' · '+city:''}</div></div>`;}
-function widgetsPanel(){return `<div class="d-panel d-widgets"><div class="d-ptitle">📅 Календарь · часы · погода</div>
+function widgetsPanel(){return `<div class="d-panel d-widgets"><div class="d-ptitle">📅 Календарь · часы</div>
   <div class="w-grid"><div class="w-cell"><div class="w-cal" id="dashCal"></div></div>
-    <div class="w-cell" id="dashWxCell"><div class="w-weather" id="dashWeather"><div class="w-load">определяем геопозицию…</div></div></div>
     <div class="w-cell"><div class="w-clockwrap">${analogSvg()}<div class="w-digital" id="dashDigital">--:--:--</div><div class="w-date" id="dashDate"></div></div></div>
   </div></div>`;}
 function initWidgets(){if(WIDGET_TIMER){clearInterval(WIDGET_TIMER);WIDGET_TIMER=null;}
   const cal=document.getElementById('dashCal');if(cal)drawCal(cal);
-  tickClock();WIDGET_TIMER=setInterval(tickClock,1000);loadWeather();}
+  tickClock();WIDGET_TIMER=setInterval(tickClock,1000);}
 function lossPanel(m){const IDEAL=rateKpi1(1)+kpi2adj(1);   // ставка при 100% по деньгам и по позициям = 1,1% + 0,2% = 1,3%
   let pm=0,fm=0,lostMar=0,lostPrem=0,idealPrem=0,nowPrem=0,rates=[];
   ['ip','ooo'].forEach(b=>{const E=ENT[b];if(!E)return;const list=E.ROWS.filter(p=>(m==='m1')===E.m1.test(p.offer_id));
