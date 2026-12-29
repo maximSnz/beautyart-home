@@ -739,6 +739,8 @@ async function renderPlan(fast){
   try{ps=await Promise.all(ents.map(b=>loadPlan(b,PLAN_MK)));
     if(tok!==ENT+PLAN_MK)return;/* за время загрузки сменили юрлицо или месяц — отрисует свежий вызов */plan=ps.reduce((a,g)=>({rev:a.rev+g.rev,qty:a.qty+g.qty,mar:a.mar+g.mar,n:a.n+g.n}),{rev:0,qty:0,mar:0,n:0});}
   catch(e){card.innerHTML=`<h2>Рекомендуемый план месяца</h2><div class="err">План не загрузился: ${esc(e.message)}</div>`;delete card.dataset.ready;return;}
+  try{PR_MOVE=await loadRack(ENT,PLAN_MK);}catch(e){console.warn('shewhart_rack:',e.message);PR_MOVE=new Set();}
+  if(tok!==ENT+PLAN_MK)return;
   // шапка (месяц, база) строится один раз
   if(!card.dataset.ready){
     card.innerHTML=`<div class="chart-head"><h2>Рекомендуемый план месяца</h2></div>
@@ -954,11 +956,35 @@ const NORM={
 };
 let PTIPS=[];   // содержимое подсказок к ячейкам «цель» (индекс — в data-ti)
 let PR={mgr:'all',q:'',sort:'offer'};const PR_OPEN=new Set();
-// «Раскачка» — вручную добавленные товары (из таблицы «Отклонение более 20%…»); набор ключей хранится в localStorage
-let PR_MOVE=new Set();try{const r=JSON.parse(localStorage.getItem('ba_shewhart_rack')||'[]');if(Array.isArray(r))PR_MOVE=new Set(r);}catch(e){}
+// «Раскачка» — товары, вручную перенесённые из второго списка; хранится в базе (таблица shewhart_rack, SQL 2026-12-29),
+// один список на юрлицо и месяц (как план). item_key = 'юрлицо:артикул' (группа перчаток — 'юрлицо:семейство').
+let PR_MOVE=new Set();
 const rackKey=it=>it.group?it.gkey:(it.b+':'+it.offer);
-const saveRack=()=>{try{localStorage.setItem('ba_shewhart_rack',JSON.stringify([...PR_MOVE]));}catch(e){}};
-function moveRack(key,dir){if(dir==='to')PR_MOVE.add(key);else PR_MOVE.delete(key);saveRack();if(PR_ARGS)renderProducts(...PR_ARGS);}
+const rackBase=e=>{const b=BASES[e];return b?(b.wb?'ip':e):'ip';};   // WB живёт в базе ИП
+// загрузка «Раскачки» месяца: строки из базы своего юрлица (ключ начинается с '<ent>:')
+async function loadRack(ent,mk){
+  const base=rackBase(ent),hd=HDS[base];
+  const r=await fetch(BASES[base].url+`/rest/v1/shewhart_rack?month=eq.${encodeURIComponent(mk)}&select=item_key`,{headers:hd});
+  if(!r.ok){console.warn('shewhart_rack: HTTP '+r.status+' (нужен SQL 2026-12-29_shewhart_rack.sql в базе '+base+')');return new Set();}
+  const j=await r.json();
+  return new Set(j.map(x=>x.item_key).filter(k=>k.startsWith(ent+':')));
+}
+// перенос строки: сразу пишем в базу (upsert при добавлении / delete при возврате), затем перерисовка; ошибка — откат
+async function moveRack(key,dir){
+  const base=rackBase(ENT),hd=HDS[base];
+  if(dir==='to')PR_MOVE.add(key);else PR_MOVE.delete(key);
+  if(PR_ARGS)renderProducts(...PR_ARGS);
+  try{
+    const r=dir==='to'
+      ?await fetch(BASES[base].url+'/rest/v1/shewhart_rack?on_conflict=month,item_key',{method:'POST',headers:{...hd,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({month:PLAN_MK,item_key:key,user_email:BA_AUTH.email()})})
+      :await fetch(BASES[base].url+`/rest/v1/shewhart_rack?month=eq.${encodeURIComponent(PLAN_MK)}&item_key=eq.${encodeURIComponent(key)}`,{method:'DELETE',headers:hd});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+  }catch(e){
+    if(dir==='to')PR_MOVE.delete(key);else PR_MOVE.add(key);
+    if(PR_ARGS)renderProducts(...PR_ARGS);
+    alert('Не удалось сохранить «Раскачку»: '+e.message);
+  }
+}
 // сортировка каждого списка: 'offer' — по артикулу, 'dev' — по |отклонению| (по убыванию)
 let PR_SORT={a:'offer',b:'offer',r:'offer'};try{const s=JSON.parse(localStorage.getItem('ba_shewhart_sort')||'{}');['a','b','r'].forEach(k=>{if(s[k]==='dev'||s[k]==='offer')PR_SORT[k]=s[k];});}catch(e){}
 const saveSort=()=>{try{localStorage.setItem('ba_shewhart_sort',JSON.stringify(PR_SORT));}catch(e){}};
@@ -1180,7 +1206,7 @@ function renderProductsBody(ents,plans,k,ra,all){
       (partA.length?`<div class="tbl-wrap pr-scroll">${tbl(partA,null)}</div>`:'<div class="empty">—</div>')+
     subHead('Отрицательное отклонение (план &lt; норматива) либо нет норматива/плана',partB.length,'b',' · кнопка → у артикула переносит в «Раскачку»')+
       (partB.length?`<div class="tbl-wrap pr-scroll">${tbl(partB,'to')}</div>`:'<div class="empty">—</div>')+
-    subHead('Раскачка',rack.length,'r',' · кнопка ← у артикула возвращает во вторую таблицу')+
+    subHead('Раскачка',rack.length,'r',' · за '+monthName(PLAN_MK)+' · кнопка ← у артикула возвращает во вторую таблицу')+
       (rack.length?`<div class="tbl-wrap pr-scroll">${tbl(rack,'from')}</div>`:'<div class="empty">Пока пусто — добавьте товары из второй таблицы кнопкой →</div>')
     :'<div class="empty">Нет товаров по фильтру</div>';
   bindPrTip();
